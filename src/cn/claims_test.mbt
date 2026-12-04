@@ -12,7 +12,10 @@ test "approximate inverses: measured maxima match the README" {
   let mut bd_deg = 0.0
   for v in cn_vectors {
     let (lat, lon, glat, glon, blat, blon) = v
-    if !@cn.out_of_china(lat, lon) {
+    if !all_in_china(v) {
+      continue
+    }
+    {
       let w = @cn.gcj02_to_wgs84_approx(@cn.LatLon::new(glat, glon))
       let s = g.inverse(lat, lon, w.lat, w.lon).s12
       if s > gcj_m {
