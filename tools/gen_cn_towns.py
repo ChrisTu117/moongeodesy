@@ -121,7 +121,7 @@ def main():
     bohai = prepared.prep(Polygon(gb.BOHAI).buffer(-MARGIN))
     bohai_near = prepared.prep(Polygon(gb.BOHAI).buffer(MARGIN))
     land_border = china_land.boundary.intersection(foreign_land.buffer(0.002))
-    border_zone = prepared.prep(land_border.buffer(gb.BORDER_STRIP + gb.TOWN_REACH + MARGIN))
+    border_zone = prepared.prep(land_border.buffer(gb.BORDER_STRIP + gb.TOWN_REACH[0][1] + MARGIN))
     grid_out, grid_in = [], []
     lat = gb.S - 1.0 + 0.25
     while lat < gb.N + 1.0:

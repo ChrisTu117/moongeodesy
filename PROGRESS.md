@@ -8,7 +8,7 @@ older than 1.0.
 ## Status
 
 - `moon test --target all`: every test passes on wasm, wasm-gc, js, and
-  native (153 per backend), and cover at least 90% of the library lines
+  native (156 per backend), and cover at least 90% of the library lines
   (91.8%, `tools/coverage.py`).
 - `bash tools/acceptance.sh` runs every automated item of
   [`docs/十一月验收清单.md`](docs/十一月验收清单.md); all pass.
@@ -47,7 +47,7 @@ older than 1.0.
 - 2026-12-04: the November review failed again: coordinates outside China
   were still offset (BD-09 everywhere, GCJ-02 on the open sea). `cn`
   rewritten around one rule, with a China-region boundary and tests that
-  call all eight conversions on 23 792 foreign towns, an 11 201-point grid, border twin towns,
+  call all eight conversions on 23 792 foreign towns, an 11 181-point grid, border twin towns,
   and every region vertex; 0.2.3.
 - 2026-11-11: references that do not come from GeographicLib for the
   GeographicLib ports: rhumb lines (textbook formulas), `GeodesicExact`

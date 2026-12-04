@@ -20,7 +20,8 @@ script builds the China region:
    to the land border the nearest town decides: every GeoNames town of
    1000+ people (CC BY 4.0) within BORDER_STRIP degrees of the border hands
    the part of its Voronoi cell (among those towns) within TOWN_REACH
-   degrees to the country GeoNames gives it. Towns in India are skipped:
+   degrees (about 2 km, 4 km from 20 000 people, 5.5 km from 100 000) to
+   the country GeoNames gives it. Towns in India are skipped:
    that whole border is disputed, and Natural Earth's China view is kept.
 5. The region is clipped to the usual GCJ-02 box, simplified (TOL degrees,
    about 200 m), clipped to 1-degree cells, and written with a per-cell
@@ -69,7 +70,8 @@ COAST = 0.75  # Chinese coastal water kept, degrees from Chinese land (~83 km)
 STEP = 0.02  # ring width of the median-line computation, degrees (~2 km)
 TOL = 0.002  # simplification tolerance, degrees (about 200 m)
 BORDER_STRIP = 0.05  # towns this close (degrees) to the land border are checked
-TOWN_REACH = 0.02  # a corrected town claims its Voronoi cell up to this radius
+# A town claims its Voronoi cell up to this radius (degrees), by population.
+TOWN_REACH = ((100000, 0.05), (20000, 0.035), (0, 0.02))
 CHINESE_CC = {"CN", "HK", "MO", "TW"}  # GeoNames country codes of China
 # The Bohai inside its closing line (Laotieshan to Penglai): internal waters.
 BOHAI = [(117.0, 37.0), (120.75, 37.0), (120.75, 37.83), (121.15, 38.73),
@@ -150,6 +152,7 @@ CHINA = {
     "Hekou (GeoNames)": (22.53851, 104.01109), "Dandong": (40.0, 124.35),
     "Dongxing": (21.5478, 107.9719), "Ruili": (24.0128, 97.8517),
     "Erenhot": (43.6531, 111.9775), "Manzhouli": (49.5978, 117.4339),
+    "Heihe (gcoord)": (50.2434852, 127.5209846),
 }
 
 
@@ -219,12 +222,13 @@ def chinese_waters(china_land, foreign_land):
 
 
 def read_towns(path):
-    """GeoNames towns as (name, country code, lat, lon), and the file's SHA-256."""
+    """GeoNames towns as (name, country code, lat, lon, population), and the
+    file's SHA-256."""
     raw = open(path, "rb").read()
     towns = []
     for line in raw.decode("utf-8").splitlines():
         f = line.split("\t")
-        towns.append((f[1], f[8], float(f[4]), float(f[5])))
+        towns.append((f[1], f[8], float(f[4]), float(f[5]), int(f[14] or 0)))
     return towns, hashlib.sha256(raw).hexdigest()
 
 
@@ -247,12 +251,13 @@ def border_fixes(china_land, foreign_land, towns):
                 by_point[k] = cell
                 break
     to_china, to_foreign, fixed = [], [], []
-    for k, (name, cc, lat, lon) in enumerate(near):
+    for k, (name, cc, lat, lon, pop) in enumerate(near):
         p = Point(lon, lat)
         chinese = cc in CHINESE_CC
         if k not in by_point:
             continue
-        piece = by_point[k].intersection(p.buffer(TOWN_REACH, 16))
+        reach = next(r for least, r in TOWN_REACH if pop >= least)
+        piece = by_point[k].intersection(p.buffer(reach, 16))
         (to_china if chinese else to_foreign).append(piece)
         if chinese != china_land.contains(p):
             fixed.append(f"{name} ({cc})")
