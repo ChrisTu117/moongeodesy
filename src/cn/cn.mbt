@@ -8,9 +8,13 @@
 ///
 /// The forward GCJ-02 transform is the widely published reverse-engineered
 /// algorithm (compatible with `coordtransform`, `gcoord`, `coord-convert`
-/// inside China). GCJ-02 is the identity wherever `out_of_china` is true:
-/// outside the usual bounding box, and on the land of other countries inside
-/// it (Seoul, Hanoi, Ulaanbaatar, ...). BD-09 is still applied everywhere.
+/// inside China).
+///
+/// One rule holds for all eight conversions: if the input point is outside
+/// China (`out_of_china` is true), the result is the input, unchanged. That
+/// covers foreign land and coastal waters inside the usual bounding box
+/// (Seoul, Hanoi, Naha, Penang, ...), the open sea, and everything outside the
+/// box. Offsets are applied only to points inside China.
 /// Angles are decimal degrees. These functions do not raise.
 
 ///|
@@ -67,23 +71,32 @@ pub fn out_of_china_bbox(lat : Double, lon : Double) -> Bool {
 }
 
 ///|
-/// Returns true where GCJ-02 equals WGS-84: outside the bounding box (see
-/// `out_of_china_bbox`), on the land of another country inside it, or in the
-/// sea within about 9 km of a foreign coast. China, including Hong Kong,
-/// Macau and Taiwan, its coastal waters, and the open sea inside the box
-/// return false, so GCJ-02 is applied there.
-/// The foreign region comes from Natural Earth 1:10m countries (China point of
-/// view) and minor islands (public domain), simplified to about 1 km. Within
-/// about 2 km of China's land border the answer may fall on either side.
+/// Returns false only inside China, where the offsets apply; every
+/// conversion returns its input unchanged where this is true.
+///
+/// China here is Chinese land (including Hong Kong, Macau and Taiwan) and the
+/// sea within about 83 km (0.75°) of it, except foreign land and the sea
+/// within about 9 km of a foreign coast. So foreign countries, their coasts
+/// and islands, and the open sea (for example the Philippine Sea, the Sea of
+/// Japan, the middle of the Yellow Sea) are outside China, as is everything
+/// outside the usual box (see `out_of_china_bbox`). NaN and infinite
+/// coordinates are outside China.
+/// The region comes from Natural Earth 1:10m countries (China point of view)
+/// and minor islands (public domain), simplified to about 1 km. Within about
+/// 2 km of China's land border the answer may fall on either side.
 pub fn out_of_china(lat : Double, lon : Double) -> Bool {
-  out_of_china_bbox(lat, lon) || on_foreign_land(lat, lon)
+  !in_china(lat, lon)
 }
 
 ///|
-/// True when (lat, lon) is in the foreign region of `boundary_data.mbt`: the
-/// 1-degree cell is either all foreign, or the point is inside its rings by
-/// the even-odd rule (rings include holes).
-fn on_foreign_land(lat : Double, lon : Double) -> Bool {
+/// True when (lat, lon) is inside the China region of `boundary_data.mbt`:
+/// inside the box, and the 1-degree cell is either all China or the point is
+/// inside its rings by the even-odd rule (rings include holes). Written so
+/// that NaN gives false.
+fn in_china(lat : Double, lon : Double) -> Bool {
+  if !(lon >= 72.004 && lon <= 137.8347 && lat >= 0.8293 && lat <= 55.8271) {
+    return false
+  }
   let i = (lon - cell_lon0).floor().to_int()
   let j = (lat - cell_lat0).floor().to_int()
   if i < 0 || i >= cell_cols || j < 0 || j >= cell_rows {
@@ -100,10 +113,10 @@ fn on_foreign_land(lat : Double, lon : Double) -> Bool {
         let end = ring_start[r + 1]
         let mut q = end - 1
         for p in start..<end {
-          let xp = foreign_xy[2 * p]
-          let yp = foreign_xy[2 * p + 1]
-          let xq = foreign_xy[2 * q]
-          let yq = foreign_xy[2 * q + 1]
+          let xp = region_xy[2 * p]
+          let yp = region_xy[2 * p + 1]
+          let xq = region_xy[2 * q]
+          let yq = region_xy[2 * q + 1]
           if (yp > lat) != (yq > lat) &&
             lon < xq + (lat - yq) * (xp - xq) / (yp - yq) {
             inside = !inside
@@ -174,42 +187,13 @@ fn gcj_shift(p : LatLon) -> LatLon {
 }
 
 ///|
-/// GCJ-02 offsets inside the box are at most about 0.011° (730 m), so a point
-/// this far outside the box has no preimage inside it.
-fn far_outside_box(p : LatLon) -> Bool {
-  let m = 0.05
-  p.lon < 72.004 - m ||
-  p.lon > 137.8347 + m ||
-  p.lat < 0.8293 - m ||
-  p.lat > 55.8271 + m
-}
-
-///|
-/// WGS-84 → GCJ-02 (degrees).
-/// Where `out_of_china` is true the result equals the input.
-/// Elsewhere this is the published Krasovsky algorithm.
-/// Agreement with the official cipher is about 1 m.
-pub fn wgs84_to_gcj02(p : LatLon) -> LatLon {
-  if out_of_china(p.lat, p.lon) {
-    return p
-  }
-  gcj_shift(p)
-}
-
-///|
-/// GCJ-02 → WGS-84, one-step approximation (error up to about 1–2 m).
-/// The result is the input unless the corrected point is inside China (see
-/// `out_of_china`). Prefer `gcj02_to_wgs84` when the round trip must stay
-/// under 1e-9°.
-pub fn gcj02_to_wgs84_approx(p : LatLon) -> LatLon {
-  if far_outside_box(p) {
-    return p
-  }
-  let (dlat, dlon) = gcj_delta(p.lat, p.lon)
-  match china_source({ lat: p.lat - dlat, lon: p.lon - dlon, }) {
-    Some(w) => w
-    None => p
-  }
+/// The BD-09 offset applied to a GCJ-02 point, without the region test.
+fn bd_shift(p : LatLon) -> LatLon {
+  let x = p.lon
+  let y = p.lat
+  let z = (x * x + y * y).sqrt() + 0.00002 * @math.sin(y * x_pi)
+  let theta = @math.atan2(y, x) + 0.000003 * @math.cos(x * x_pi)
+  { lat: z * @math.sin(theta) + 0.006, lon: z * @math.cos(theta) + 0.0065, }
 }
 
 ///|
@@ -217,13 +201,13 @@ pub fn gcj02_to_wgs84_approx(p : LatLon) -> LatLon {
 /// computed a rounding error outside it; such a point is moved by 1e-10°
 /// back to the China side. Otherwise `None`.
 fn china_source(w : LatLon) -> LatLon? {
-  if !out_of_china(w.lat, w.lon) {
+  if in_china(w.lat, w.lon) {
     return Some(w)
   }
   let e = 1.0e-10
   for d in [(e, 0.0), (-e, 0.0), (0.0, e), (0.0, -e)] {
     let q = { lat: w.lat + d.0, lon: w.lon + d.1, }
-    if !out_of_china(q.lat, q.lon) {
+    if in_china(q.lat, q.lon) {
       return Some(q)
     }
   }
@@ -250,64 +234,102 @@ fn invert(f : (LatLon) -> LatLon, target : LatLon) -> LatLon {
 }
 
 ///|
-/// GCJ-02 → WGS-84 by fixed-point iteration.
-/// For every WGS-84 point inside China (see `out_of_china`), a round trip
-/// through `wgs84_to_gcj02` stays under 1e-9 degrees, including points next
-/// to the box edges and to land borders.
-///
-/// The offset is solved without the region test, and the solution is used
-/// when it lies inside China; otherwise the input is returned unchanged.
-/// Next to a boundary the forward map is not one-to-one: inside points move
-/// by up to about 730 m, so some GCJ-02 values just outside a boundary have
-/// two WGS-84 sources. The inside source is returned for those.
-pub fn gcj02_to_wgs84(p : LatLon) -> LatLon {
-  if far_outside_box(p) {
+/// The shared rule of every conversion: a point outside China is returned
+/// unchanged; inside China, `convert` is applied, and an inverse conversion
+/// whose source is not inside China also returns the input.
+fn china_only(p : LatLon, convert : (LatLon) -> LatLon?) -> LatLon {
+  if !in_china(p.lat, p.lon) {
     return p
   }
-  match china_source(invert(gcj_shift, p)) {
-    Some(w) => w
+  match convert(p) {
+    Some(q) => q
     None => p
   }
 }
 
 ///|
+/// WGS-84 → GCJ-02 (degrees).
+/// Outside China (see `out_of_china`) the result is the input.
+/// Inside China this is the published Krasovsky algorithm.
+/// Agreement with the official cipher is about 1 m.
+pub fn wgs84_to_gcj02(p : LatLon) -> LatLon {
+  china_only(p, w => Some(gcj_shift(w)))
+}
+
+///|
+/// GCJ-02 → WGS-84, one-step approximation (error up to about 1–2 m).
+/// Outside China (see `out_of_china`) the result is the input; it is also the
+/// input when the corrected point would fall outside China. Prefer
+/// `gcj02_to_wgs84` when the round trip must stay under 1e-9°.
+pub fn gcj02_to_wgs84_approx(p : LatLon) -> LatLon {
+  china_only(p, g => {
+    let (dlat, dlon) = gcj_delta(g.lat, g.lon)
+    china_source({ lat: g.lat - dlat, lon: g.lon - dlon, })
+  })
+}
+
+///|
+/// GCJ-02 → WGS-84 by fixed-point iteration.
+/// Outside China (see `out_of_china`) the result is the input.
+///
+/// Inside China the offset is solved exactly; when the solution is not inside
+/// China, the input is returned. So for a WGS-84 point `w` inside China whose
+/// GCJ-02 point is also inside China, `gcj02_to_wgs84(wgs84_to_gcj02(w))`
+/// is within 1e-9 degrees of `w`. The exception is a Chinese point whose
+/// GCJ-02 point (at most about 730 m away) lands outside China, which can
+/// only happen within about 730 m of the region's edge: then the GCJ-02 point
+/// is treated as foreign and returned as is.
+pub fn gcj02_to_wgs84(p : LatLon) -> LatLon {
+  china_only(p, g => china_source(invert(gcj_shift, g)))
+}
+
+///|
 /// GCJ-02 → BD-09 (Baidu), in degrees.
-/// The offset is applied everywhere, including points outside China.
+/// Outside China (see `out_of_china`) the result is the input.
 pub fn gcj02_to_bd09(p : LatLon) -> LatLon {
-  let x = p.lon
-  let y = p.lat
-  let z = (x * x + y * y).sqrt() + 0.00002 * @math.sin(y * x_pi)
-  let theta = @math.atan2(y, x) + 0.000003 * @math.cos(x * x_pi)
-  { lat: z * @math.sin(theta) + 0.006, lon: z * @math.cos(theta) + 0.0065, }
+  china_only(p, g => Some(bd_shift(g)))
 }
 
 ///|
 /// BD-09 → GCJ-02 using Baidu's published approximate inverse formula
-/// (error up to ~1e-6 degrees). This matches most existing libraries.
+/// (error up to ~1e-6 degrees), which matches most existing libraries.
+/// Outside China (see `out_of_china`) the result is the input; it is also the
+/// input when the corrected point would fall outside China.
 pub fn bd09_to_gcj02_approx(p : LatLon) -> LatLon {
-  let x = p.lon - 0.0065
-  let y = p.lat - 0.006
-  let z = (x * x + y * y).sqrt() - 0.00002 * @math.sin(y * x_pi)
-  let theta = @math.atan2(y, x) - 0.000003 * @math.cos(x * x_pi)
-  { lat: z * @math.sin(theta), lon: z * @math.cos(theta), }
+  china_only(p, b => {
+    let x = b.lon - 0.0065
+    let y = b.lat - 0.006
+    let z = (x * x + y * y).sqrt() - 0.00002 * @math.sin(y * x_pi)
+    let theta = @math.atan2(y, x) - 0.000003 * @math.cos(x * x_pi)
+    china_source({ lat: z * @math.sin(theta), lon: z * @math.cos(theta), })
+  })
 }
 
 ///|
-/// BD-09 → GCJ-02, exact inverse (round-trips to < 1e-9 degrees).
+/// BD-09 → GCJ-02, exact inverse of `gcj02_to_bd09`.
+/// Outside China (see `out_of_china`) the result is the input; it is also the
+/// input when the solution would fall outside China. Inside China a round
+/// trip through `gcj02_to_bd09` stays under 1e-9 degrees.
 pub fn bd09_to_gcj02(p : LatLon) -> LatLon {
-  invert(gcj02_to_bd09, p)
+  china_only(p, b => china_source(invert(bd_shift, b)))
 }
 
 ///|
-/// WGS-84 → BD-09. This is `gcj02_to_bd09(wgs84_to_gcj02(p))`.
-/// Outside China only the BD-09 offset remains.
+/// WGS-84 → BD-09: the GCJ-02 offset, then the BD-09 offset.
+/// Outside China (see `out_of_china`) the result is the input. Inside China
+/// both offsets are always applied, even when the intermediate GCJ-02 point
+/// lies just outside China (possible within about 730 m of the region's
+/// edge), so the result is never half converted. Elsewhere it equals
+/// `gcj02_to_bd09(wgs84_to_gcj02(p))`.
 pub fn wgs84_to_bd09(p : LatLon) -> LatLon {
-  gcj02_to_bd09(wgs84_to_gcj02(p))
+  china_only(p, w => Some(bd_shift(gcj_shift(w))))
 }
 
 ///|
-/// BD-09 → WGS-84 by the two exact inverses.
-/// A round trip through `wgs84_to_bd09` stays under 1e-9 degrees.
+/// BD-09 → WGS-84, exact inverse of `wgs84_to_bd09`.
+/// Outside China (see `out_of_china`) the result is the input; it is also the
+/// input when the solution would fall outside China. Inside China a round
+/// trip through `wgs84_to_bd09` stays under 1e-9 degrees.
 pub fn bd09_to_wgs84(p : LatLon) -> LatLon {
-  gcj02_to_wgs84(bd09_to_gcj02(p))
+  china_only(p, b => china_source(invert(w => bd_shift(gcj_shift(w)), b)))
 }
