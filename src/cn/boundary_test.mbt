@@ -1,7 +1,7 @@
 // Tests for the rule "offset only inside China": every conversion returns a
 // point outside China unchanged, and offsets points inside China.
 // City coordinates are city centres, each well away (>= 10 km) from any land
-// border, so the ~1 km simplification of the borders cannot flip them.
+// border, so the uncertainty of the borders (about 2 km) cannot flip them.
 
 ///|
 /// All eight conversions of the package.

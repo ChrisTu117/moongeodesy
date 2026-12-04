@@ -74,16 +74,18 @@ pub fn out_of_china_bbox(lat : Double, lon : Double) -> Bool {
 /// Returns false only inside China, where the offsets apply; every
 /// conversion returns its input unchanged where this is true.
 ///
-/// China here is Chinese land (including Hong Kong, Macau and Taiwan) and the
-/// sea within about 83 km (0.75°) of it, except foreign land and the sea
-/// within about 9 km of a foreign coast. So foreign countries, their coasts
-/// and islands, and the open sea (for example the Philippine Sea, the Sea of
+/// China here is Chinese land (including Hong Kong, Macau and Taiwan), the
+/// Bohai, and the sea within about 83 km (0.75°) of Chinese land that is
+/// closer to it than to any foreign land. So foreign countries, their coasts,
+/// islands, and nearer seas, and the open sea (for example the Philippine Sea, the Sea of
 /// Japan, the middle of the Yellow Sea) are outside China, as is everything
 /// outside the usual box (see `out_of_china_bbox`). NaN and infinite
 /// coordinates are outside China.
 /// The region comes from Natural Earth 1:10m countries (China point of view)
-/// and minor islands (public domain), simplified to about 1 km. Within about
-/// 2 km of China's land border the answer may fall on either side.
+/// and minor islands (public domain), corrected next to the land border with
+/// GeoNames towns (CC BY 4.0), simplified to about 200 m. Within about 2 km
+/// of China's land border, away from towns, the answer may fall on either
+/// side.
 pub fn out_of_china(lat : Double, lon : Double) -> Bool {
   !in_china(lat, lon)
 }
@@ -257,7 +259,7 @@ pub fn wgs84_to_gcj02(p : LatLon) -> LatLon {
 }
 
 ///|
-/// GCJ-02 → WGS-84, one-step approximation (error up to about 1–2 m).
+/// GCJ-02 → WGS-84, one-step approximation (error up to about 4 m).
 /// Outside China (see `out_of_china`) the result is the input; it is also the
 /// input when the corrected point would fall outside China. Prefer
 /// `gcj02_to_wgs84` when the round trip must stay under 1e-9°.
@@ -308,8 +310,11 @@ pub fn bd09_to_gcj02_approx(p : LatLon) -> LatLon {
 ///|
 /// BD-09 → GCJ-02, exact inverse of `gcj02_to_bd09`.
 /// Outside China (see `out_of_china`) the result is the input; it is also the
-/// input when the solution would fall outside China. Inside China a round
-/// trip through `gcj02_to_bd09` stays under 1e-9 degrees.
+/// input when the solution would fall outside China. For a GCJ-02 point
+/// inside China whose BD-09 value is also inside China, a round trip through
+/// `gcj02_to_bd09` stays under 1e-9 degrees. (Within about 1.5 km, the
+/// largest BD-09 offset, of the region's edge, the BD-09 value can lie
+/// outside China; it is then treated as a foreign point.)
 pub fn bd09_to_gcj02(p : LatLon) -> LatLon {
   china_only(p, b => china_source(invert(bd_shift, b)))
 }
@@ -328,8 +333,10 @@ pub fn wgs84_to_bd09(p : LatLon) -> LatLon {
 ///|
 /// BD-09 → WGS-84, exact inverse of `wgs84_to_bd09`.
 /// Outside China (see `out_of_china`) the result is the input; it is also the
-/// input when the solution would fall outside China. Inside China a round
-/// trip through `wgs84_to_bd09` stays under 1e-9 degrees.
+/// input when the solution would fall outside China. For a WGS-84 point
+/// inside China whose BD-09 value is also inside China (all but within about
+/// 2 km of the region's edge), a round trip through `wgs84_to_bd09` stays
+/// under 1e-9 degrees.
 pub fn bd09_to_wgs84(p : LatLon) -> LatLon {
   china_only(p, b => china_source(invert(w => bd_shift(gcj_shift(w)), b)))
 }

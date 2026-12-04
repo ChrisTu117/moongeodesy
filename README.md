@@ -281,7 +281,7 @@ above 8 nm):
   nearest GeoNames town decides. Foreign countries, their coasts and
   islands (Seoul, Hanoi, Naha, Penang, ...), the open sea, and the rest of
   the world are outside. Within about 2 km of China's land border, away
-  from towns, either answer is possible. Within about 730 m of the region's edge, a Chinese
+  from towns, either answer is possible. Within about 730 m (2 km for BD-09) of the region's edge, a Chinese
   point's GCJ-02 value can lie outside China; the inverse then returns it
   unchanged, like any foreign point.
   Open-source implementations are reported to agree with the official,
@@ -312,8 +312,10 @@ above 8 nm):
 `moon bench -p ChrisTu117/moongeodesy/benchmarks --target native` (source:
 [`src/benchmarks`](src/benchmarks/bench_test.mbt)). Mean time per call on one
 core of a 4-core AMD EPYC cloud VM, moon 0.1.20261104, measured once on
-2026-11-10. These numbers are indicative; CI only runs the benchmarks as a
-smoke test.
+2026-11-10 (¹ the two GCJ-02 rows again on 2026-12-04 after the 0.2.3
+rewrite, moon 0.1.20261126, on a busy VM; the fastest runs equal the
+November ones). These numbers are indicative; CI only runs the benchmarks as
+a smoke test.
 
 | Operation | native | js |
 | --- | ---: | ---: |
@@ -321,8 +323,8 @@ smoke test.
 | geodesic inverse, nearly antipodal | 1.44 µs | 2.05 µs |
 | geodesic direct, 1 000 km | 0.45 µs | 1.01 µs |
 | polygon area, 4 vertices | 2.99 µs | 5.16 µs |
-| WGS-84 → GCJ-02 (with the border test) | 0.10 µs | 0.06 µs |
-| GCJ-02 → WGS-84 (exact, iterative) | 0.46 µs | 0.47 µs |
+| WGS-84 → GCJ-02 (with the region test)¹ | 0.15 µs | 0.07 µs |
+| GCJ-02 → WGS-84 (exact, iterative)¹ | 0.55 µs | 0.53 µs |
 | UTM from lat/lon | 0.64 µs | 0.52 µs |
 | MGRS encode (1 m) | 0.78 µs | 0.91 µs |
 | WMM2025 field, all elements and rates | 1.88 µs | 2.96 µs |

@@ -8,7 +8,7 @@ older than 1.0.
 ## Status
 
 - `moon test --target all`: every test passes on wasm, wasm-gc, js, and
-  native (151 per backend), and cover at least 90% of the library lines
+  native (153 per backend), and cover at least 90% of the library lines
   (91.8%, `tools/coverage.py`).
 - `bash tools/acceptance.sh` runs every automated item of
   [`docs/十一月验收清单.md`](docs/十一月验收清单.md); all pass.
