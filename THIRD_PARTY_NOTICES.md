@@ -53,6 +53,15 @@ protection. NOAA NCEI Geomagnetic Modeling Team; British Geological Survey.
 countries (China point of view) and minor islands, v5.1.2,
 https://www.naturalearthdata.com/. Natural Earth is in the public domain.
 
+## GeoNames (CC BY 4.0)
+
+`src/cn/boundary_data.mbt` is also derived from GeoNames (cities1000),
+https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
+Next to China's land border, GeoNames towns decide on which side a point
+lies; the region was changed (simplified and merged with Natural Earth
+data) by `tools/gen_china_boundary.py`.
+
 ## Test data
 
 These files are used only by tests. They are not part of the library's API.
@@ -63,7 +72,7 @@ These files are used only by tests. They are not part of the library's API.
 - `src/cn/towns_data_test.mbt`: town coordinates from GeoNames,
   https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
   (https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
-  The file keeps only latitude and longitude (and three names).
+  The file keeps only latitude and longitude.
 - `src/conic/gigs_data_test.mbt`: points from the IOGP Geospatial Integrity
   of Geoscience Software (GIGS) Test Dataset v2.1, conversion tests 5102,
   5103, and 5109, © International Association of Oil & Gas Producers (IOGP),
