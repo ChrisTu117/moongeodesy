@@ -225,7 +225,7 @@ scripts). The independent comparisons show larger differences on long lines
 than the GeographicLib ones, because a port and its source make the same
 rounding errors. `moon test --target all` runs every test on all four
 backends, and the tests cover at least 90% of the library's lines (measured
-91.7%, `moon coverage analyze`; CI fails below 90%). Each bound below is the one the test asserts; the measured maximum
+91.8%, `moon coverage analyze`; CI fails below 90%). Each bound below is the one the test asserts; the measured maximum
 is in brackets.
 
 | Area | Reference | Asserted bound (measured) |
@@ -248,8 +248,9 @@ is in brackets.
 | MGRS | 315 points vs NGA GeoTrans (`mgrs` package), precisions 0–5 | 315/315 identical strings |
 | Lambert / Albers conic | 1792 points on 18 projections (oblate and a sphere) vs 50-digit evaluation of the EPSG GN 7-2 / Snyder formulas; PROJ 9.5; IOGP GIGS 5102/5103/5109; EPSG and Snyder worked examples | < 25 nm (19 nm); PROJ < 0.25 µm, except 6 mm on parallels 1e-4° apart, where PROJ's own formula loses digits; GIGS < 1 mm (Lambert) and < 5 mm (Albers), the same differences PROJ shows (GIGS allows 3–5 cm) |
 | WMM2025 | NOAA's 100 official double-precision test points; report Tables 3b, 3d, 6; 119 points vs an independent 40-digit evaluation | Y within the file's rounding; Z < 2.5e-6 nT and X, H, F < 1e-3 nT (7.2e-4), differences that the independent evaluation shows are in the file (see [notes](src/magnetic/README.mbt.md)); worked example to 10 decimals; independent < 1e-10 nT |
-| GCJ-02 / BD-09 | 200 points vs `coord-convert`: GCJ-02 on the 140 inside China (the other 60 are foreign and left unchanged by design), BD-09 on all 200 | < 1e-11° |
-| China / foreign boundary | every GeoNames town of 5000+ people in the GCJ-02 box (CC BY 4.0), except 39 within 3 km of China's land border and 11 disputed | 12 115 foreign towns not offset; 3 234 towns in China, Hong Kong, Macau, Taiwan offset; 3 known exceptions (islets missing from Natural Earth) |
+| GCJ-02 / BD-09 | 200 points vs `coord-convert`: GCJ-02 and BD-09 on the 110 inside China (the other 90 are foreign land or open sea, which `coord-convert` offsets and this library leaves unchanged by design) | < 1e-11° |
+| Other libraries' public test data | gcoord's 664 Chinese cities (MIT) and out-of-China cases; PRCoords' 80 border and cusp vectors (CC0) | gcoord: WGS-84 → GCJ-02 7.3e-6° (gcoord asserts 5e-5), GCJ-02 → BD-09 9.8e-8°; PRCoords: 45 inside China < 1e-12°, 35 just outside unchanged; one documented case (Heihe's GCJ-02/BD-09 values lie across the Amur border) |
+| Offset only inside China | all 8 conversions on GeoNames towns of 5000+ people (CC BY 4.0; independent of Natural Earth, which draws the region; near the land border GeoNames towns also correct the region, so there the hand-picked twin towns are the independent check): every foreign town in or within 2° of the GCJ-02 box, every 5th elsewhere in the world, every town in China, Hong Kong, Macau, Taiwan (except 39 within 3 km of China's land border and 11 disputed); a 0.5° grid; border twin towns; points 200 m and 900 m from every vertex of the China region | 23 792 foreign towns and 11 181 outside grid points unchanged by every conversion; 3 234 Chinese towns and 4 041 inside grid points offset, round trips < 1e-9°; no exceptions |
 
 Every reference data set has a generator in
 [`tools/`](https://github.com/ChrisTu117/moongeodesy/tree/main/tools) (Python;
@@ -272,14 +273,18 @@ above 8 nm):
 ### Notes
 
 - GCJ-02 is the published reverse-engineered algorithm used by most open-source
-  libraries (Krasovsky ellipsoid, a = 6378245 m). The transform is the
-  identity outside the usual China bounding box, on the land of other
-  countries inside it (Seoul, Hanoi, Naha, Penang, ...), and in the sea
-  within about 9 km of their coasts, using Natural Earth 1:10m countries
-  (China point of view) and minor islands. Islets missing from Natural Earth
-  are treated as sea and offset; among GeoNames towns of 5000+ people there
-  are 3 such cases (Kiên Hải, Vietnam; Lipayran and Litayan, Philippines).
-  Within about 2 km of China's land border either answer is possible.
+  libraries (Krasovsky ellipsoid, a = 6378245 m). **All eight `cn`
+  conversions, BD-09 included, return a point outside China unchanged.**
+  China here is Chinese land (with Hong Kong, Macau, and Taiwan), the
+  Bohai, and the sea within 0.75° (about 83 km) of Chinese land that is
+  closer to it than to foreign land, from Natural Earth 1:10m countries
+  (China point of view) and minor islands; next to the land border the
+  nearest GeoNames town decides. Foreign countries, their coasts and
+  islands (Seoul, Hanoi, Naha, Penang, ...), the open sea, and the rest of
+  the world are outside. Within about 2 km of China's land border, away
+  from towns, either answer is possible. Within about 730 m (2 km for BD-09) of the region's edge, a Chinese
+  point's GCJ-02 value can lie outside China; the inverse then returns it
+  unchanged, like any foreign point.
   Open-source implementations are reported to agree with the official,
   unpublished cipher to about 1 m; this library matches them to 1e-11° but
   cannot check the official one.
@@ -308,8 +313,10 @@ above 8 nm):
 `moon bench -p ChrisTu117/moongeodesy/benchmarks --target native` (source:
 [`src/benchmarks`](src/benchmarks/bench_test.mbt)). Mean time per call on one
 core of a 4-core AMD EPYC cloud VM, moon 0.1.20261104, measured once on
-2026-11-10. These numbers are indicative; CI only runs the benchmarks as a
-smoke test.
+2026-11-10 (¹ the two GCJ-02 rows again on 2026-12-04 after the 0.2.3
+rewrite, moon 0.1.20261126, on a busy VM; the fastest runs equal the
+November ones). These numbers are indicative; CI only runs the benchmarks as
+a smoke test.
 
 | Operation | native | js |
 | --- | ---: | ---: |
@@ -317,8 +324,8 @@ smoke test.
 | geodesic inverse, nearly antipodal | 1.44 µs | 2.05 µs |
 | geodesic direct, 1 000 km | 0.45 µs | 1.01 µs |
 | polygon area, 4 vertices | 2.99 µs | 5.16 µs |
-| WGS-84 → GCJ-02 (with the border test) | 0.10 µs | 0.06 µs |
-| GCJ-02 → WGS-84 (exact, iterative) | 0.46 µs | 0.47 µs |
+| WGS-84 → GCJ-02 (with the region test)¹ | 0.15 µs | 0.07 µs |
+| GCJ-02 → WGS-84 (exact, iterative)¹ | 0.55 µs | 0.53 µs |
 | UTM from lat/lon | 0.64 µs | 0.52 µs |
 | MGRS encode (1 m) | 0.78 µs | 0.91 µs |
 | WMM2025 field, all elements and rates | 1.88 µs | 2.96 µs |
@@ -354,8 +361,10 @@ smoke test.
   `coord-convert`, MIT); the iterative exact inverses are our own.
 - MGRS letter tables follow NGA's GeoTrans / GeographicLib `MGRS`.
 - The China border data is Natural Earth 1:10m countries and minor islands
-  (public domain).
-- Test data: GeodTest (Karney, CC0); GeoNames towns (CC BY 4.0, in
+  (public domain), corrected next to the land border with GeoNames towns
+  (CC BY 4.0, attribution: GeoNames, https://www.geonames.org/).
+- Test data: GeodTest (Karney, CC0); gcoord's China cities (MIT) and PRCoords vectors (CC0), in
+  `src/cn/public_vectors_data_test.mbt`; GeoNames towns (CC BY 4.0, in
   `src/cn/towns_data_test.mbt`); IOGP GIGS test dataset 2.1 (© IOGP, used
   under the [GIGS Terms of Use](https://gigs.iogp.org/TermsOfUse), in
   `src/conic/gigs_data_test.mbt` only); the other vectors are generated by
@@ -381,6 +390,17 @@ Most of the total is generated test vectors. Of the library code,
 area) is about 1.8k lines, `conic` about 1.4k and `magnetic` about 0.5k.
 
 ## History
+
+### December 2026: follow-up to the November review
+
+- December review: coordinates outside China were still offset — BD-09 was
+  applied everywhere and the open sea inside the box got GCJ-02. Rewritten
+  so that one rule covers all eight conversions and the CLI: a point
+  outside China is returned unchanged. The boundary data now describes
+  China (land, the Bohai, and coastal sea up to 0.75° or the median line
+  with a neighbour) instead of the foreign region, and the tests call every
+  conversion on 23 792 foreign towns worldwide, an 11 181-point grid of sea
+  and foreign land, border twin towns, and every region vertex (0.2.3).
 
 ### November 2026 contest period
 
@@ -484,7 +504,7 @@ MIT
 - **`utm`**：横轴墨卡托投影（Krüger 6 阶级数）、极球面投影、UTM/UPS 坐标（含挪威、斯瓦尔巴特特殊分带）以及 MGRS 军事格网参考系的编码与解码。与 PROJ 结果相差 < 10 nm，MGRS 字符串与 NGA GeoTrans 完全一致。
 - **`conic`**（11 月新增）：兰勃特等角圆锥投影和阿尔伯斯等积圆锥投影，单/双标准纬线，任意椭球，带 EPSG 假原点的格网（如 CGCS2000、25°N/47°N、中央经线 105°E 的全国 Albers 等积投影，用于面积统计）。与 50 位精度的 EPSG/Snyder 公式对照 < 25 nm，与 PROJ 对照 < 0.25 µm（两条标准纬线只差 1e-4° 时 PROJ 自身的公式丢失有效数字，差 6 mm），并通过 IOGP GIGS 官方测试（容差 3–5 cm，实际差 1–5 mm，与 PROJ 相同）。
 - **`magnetic`**（11 月新增）：世界地磁模型 WMM2025，给出任意地点和日期的磁偏角、磁倾角、磁场分量及年变化率，罗盘方位与真方位、格网方位互换，以及磁极附近罗盘不可用的“禁用区/警告区”判断。与 NOAA 官方 100 个测试点、技术报告逐步算例对照，并与一个独立的 40 位精度实现对照 < 1e-10 nT。
-- **`cn`**：国内地图坐标系转换——WGS-84（GPS）↔ GCJ-02（高德、腾讯，"火星坐标"）↔ BD-09（百度），提供迭代精确逆转换（往返误差 < 1e-9°）以及常用的单步近似公式。框内其他国家的陆地（首尔、河内、那霸、槟城等）及其沿海约 9 公里内不做偏移；用 GeoNames 全部 5000 人以上城镇检验，只有 3 个位于 Natural Earth 未收录小岛上的城镇例外。
+- **`cn`**：国内地图坐标系转换——WGS-84（GPS）↔ GCJ-02（高德、腾讯，"火星坐标"）↔ BD-09（百度），提供迭代精确逆转换（往返误差 < 1e-9°）以及常用的单步近似公式。只在中国境内（陆地、渤海，以及约 83 公里内、离中国比离外国近的海域）偏移；境外的点（外国陆地和沿海，如首尔、河内、那霸、槟城，公海，以及世界其他地方），八个转换函数（包括 BD-09）都原样返回。用 GeoNames 5000 人以上城镇检验：23 792 个外国城镇全部不偏移，3 234 个中国城镇全部偏移，没有例外。
 
 ```moonbit
 let g = @geodesic.Geodesic::wgs84()

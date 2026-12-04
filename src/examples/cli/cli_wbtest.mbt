@@ -114,6 +114,31 @@ test "coord conversions match cn" {
 }
 
 ///|
+/// Acceptance feedback (December): coordinates outside China were offset.
+/// Every `coord` command must print a foreign or open-sea point unchanged,
+/// and must offset a point in China.
+test "coord commands leave points outside China unchanged" {
+  let ops = ["wgs2gcj", "gcj2wgs", "gcj2bd", "bd2gcj", "wgs2bd", "bd2wgs"]
+  let outside = [
+    ("37.5665", "126.978", 37.5665, 126.978), // Seoul
+    ("21.0285", "105.8542", 21.0285, 105.8542), // Hanoi
+    ("26.1958", "127.6459", 26.1958, 127.6459), // Naha airport
+    ("48.8566", "2.3522", 48.8566, 2.3522), // Paris
+    ("20", "130", 20.0, 130.0), // Philippine Sea
+    ("35", "123", 35.0, 123.0), // middle of the Yellow Sea
+    ("0.5", "105", 0.5, 105.0), // south of the box
+  ]
+  for op in ops {
+    for pt in outside {
+      let text = expect_ok(["coord", op, pt.0, pt.1])
+      assert_eq(text, "lat: \{pt.2}\nlon: \{pt.3}")
+    }
+    let beijing = expect_ok(["coord", op, "39.9087", "116.3975"])
+    assert_true(beijing != "lat: 39.9087\nlon: 116.3975", msg=op)
+  }
+}
+
+///|
 test "runtime prefix is ignored" {
   let direct = expect_ok(["geod", "inverse", "0", "0", "0", "1"])
   let wasm = expect_ok(["/tmp/cli.wasm", "geod", "inverse", "0", "0", "0", "1"])

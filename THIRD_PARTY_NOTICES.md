@@ -53,6 +53,15 @@ protection. NOAA NCEI Geomagnetic Modeling Team; British Geological Survey.
 countries (China point of view) and minor islands, v5.1.2,
 https://www.naturalearthdata.com/. Natural Earth is in the public domain.
 
+## GeoNames (CC BY 4.0)
+
+`src/cn/boundary_data.mbt` is also derived from GeoNames (cities1000),
+https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
+Next to China's land border, GeoNames towns decide on which side a point
+lies; the region was changed (simplified and merged with Natural Earth
+data) by `tools/gen_china_boundary.py`.
+
 ## Test data
 
 These files are used only by tests. They are not part of the library's API.
@@ -63,7 +72,37 @@ These files are used only by tests. They are not part of the library's API.
 - `src/cn/towns_data_test.mbt`: town coordinates from GeoNames,
   https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
   (https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
-  The file keeps only latitude and longitude (and three names).
+  The file keeps only latitude and longitude.
+- `src/cn/public_vectors_data_test.mbt`: coordinates from two other
+  libraries' test data.
+  - gcoord, https://github.com/hujiulong/gcoord, file
+    `test/fixtures/china-cities.json`, under the MIT License:
+
+    MIT License
+
+    Copyright (c) 2018-present, Jiulong Hu
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+  - PRCoords, https://github.com/Artoria2e5/PRCoords, files
+    `TestVecs/vec.tsv` and `TestVecs/cusp.tsv`, CC0 1.0 (public domain
+    dedication).
 - `src/conic/gigs_data_test.mbt`: points from the IOGP Geospatial Integrity
   of Geoscience Software (GIGS) Test Dataset v2.1, conversion tests 5102,
   5103, and 5109, © International Association of Oil & Gas Producers (IOGP),
