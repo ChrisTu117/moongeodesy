@@ -1,15 +1,15 @@
 # moongeodesy progress
 
-Updated: 2026-11-27 (Asia/Shanghai). Version 0.2.2 in `moon.mod`
-(0.2.1 is on mooncakes.io). Toolchain: moon 0.1.20261126 / moonc
+Updated: 2026-12-04 (Asia/Shanghai). Version 0.2.3 in `moon.mod`
+(0.2.2 is on mooncakes.io). Toolchain: moon 0.1.20261126 / moonc
 v1.0.0-rc1; CI installs the current MoonBit CLI and fails if moonc is
 older than 1.0.
 
 ## Status
 
 - `moon test --target all`: every test passes on wasm, wasm-gc, js, and
-  native (145 per backend), and cover at least 90% of the library lines
-  (91.7%, `tools/coverage.py`).
+  native (151 per backend), and cover at least 90% of the library lines
+  (91.8%, `tools/coverage.py`).
 - `bash tools/acceptance.sh` runs every automated item of
   [`docs/十一月验收清单.md`](docs/十一月验收清单.md); all pass.
 - Accuracy and reference data: see the table in [README.md](README.md#accuracy-and-testing).
@@ -24,8 +24,9 @@ older than 1.0.
 - `conic` (November): Lambert conformal conic and Albers equal-area, EPSG
   grids 9801/9802/9822.
 - `magnetic` (November): World Magnetic Model 2025.
-- `cn`: WGS-84 / GCJ-02 / BD-09 with exact inverses; no offset on foreign
-  land or within about 9 km of foreign coasts.
+- `cn`: WGS-84 / GCJ-02 / BD-09 with exact inverses; all eight conversions
+  return a point outside China (foreign land and coasts, open sea, the rest
+  of the world) unchanged.
 
 ## History
 
@@ -43,6 +44,11 @@ older than 1.0.
   in the CLI example; CI now requires moonc 1.x, builds all backends
   explicitly, and fails below 90% library line coverage; README gained
   Goals and Reproduce sections; 0.2.2.
+- 2026-12-04: the November review failed again: coordinates outside China
+  were still offset (BD-09 everywhere, GCJ-02 on the open sea). `cn`
+  rewritten around one rule, with a China-region boundary and tests that
+  call all eight conversions on 23 792 foreign towns, an 11 201-point grid, border twin towns,
+  and every region vertex; 0.2.3.
 - 2026-11-11: references that do not come from GeographicLib for the
   GeographicLib ports: rhumb lines (textbook formulas), `GeodesicExact`
   (quadrature, f from -0.5 to 0.5), polygon area (closed forms,
