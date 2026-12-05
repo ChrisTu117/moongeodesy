@@ -1,6 +1,6 @@
 # moongeodesy progress
 
-Updated: 2026-12-04 (Asia/Shanghai). Version 0.2.3 in `moon.mod`
+Updated: 2026-12-05 (Asia/Shanghai). Version 0.2.4 in `moon.mod`
 (0.2.2 is on mooncakes.io). Toolchain: moon 0.1.20261126 / moonc
 v1.0.0-rc1; CI installs the current MoonBit CLI and fails if moonc is
 older than 1.0.
@@ -8,7 +8,7 @@ older than 1.0.
 ## Status
 
 - `moon test --target all`: every test passes on wasm, wasm-gc, js, and
-  native (156 per backend), and cover at least 90% of the library lines
+  native (159 per backend), and cover at least 90% of the library lines
   (91.8%, `tools/coverage.py`).
 - `bash tools/acceptance.sh` runs every automated item of
   [`docs/十一月验收清单.md`](docs/十一月验收清单.md); all pass.
@@ -49,6 +49,11 @@ older than 1.0.
   rewritten around one rule, with a China-region boundary and tests that
   call all eight conversions on 23 792 foreign towns, an 11 181-point grid, border twin towns,
   and every region vertex; 0.2.3.
+- 2026-12-05: cross-check against OpenStreetMap found Natural Earth's land
+  border up to 20 km off (1 702 of 10 630 points 1-5 km from the border on
+  the wrong side). The land border now comes from LSIB v11.4; a new test
+  checks the 10 630 OpenStreetMap points (27 exceptions where LSIB and
+  OpenStreetMap differ, none at 5 km); 0.2.4.
 - 2026-11-11: references that do not come from GeographicLib for the
   GeographicLib ports: rhumb lines (textbook formulas), `GeodesicExact`
   (quadrature, f from -0.5 to 0.5), polygon area (closed forms,

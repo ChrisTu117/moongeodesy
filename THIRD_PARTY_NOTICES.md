@@ -53,14 +53,16 @@ protection. NOAA NCEI Geomagnetic Modeling Team; British Geological Survey.
 countries (China point of view) and minor islands, v5.1.2,
 https://www.naturalearthdata.com/. Natural Earth is in the public domain.
 
-## GeoNames (CC BY 4.0)
+## Large Scale International Boundaries (public domain)
 
-`src/cn/boundary_data.mbt` is also derived from GeoNames (cities1000),
-https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
-(https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
-Next to China's land border, GeoNames towns decide on which side a point
-lies; the region was changed (simplified and merged with Natural Earth
-data) by `tools/gen_china_boundary.py`.
+`src/cn/boundary_data.mbt` is also derived from the U.S. Department of
+State's Large Scale International Boundaries (LSIB) v11.4, 24 February 2025,
+https://geodata.state.gov/, a U.S. Government work not subject to copyright
+protection in the United States (17 U.S.C. 105; metadata use limitation
+"other-pd"). Next to China's land border it sets the border's position; the
+region was changed (cut, merged with Natural Earth data, and simplified) by
+`tools/gen_china_boundary.py`. The U.S. Government makes no warranty as to
+its accuracy and the data implies no endorsement of any boundary.
 
 ## Test data
 
@@ -73,6 +75,13 @@ These files are used only by tests. They are not part of the library's API.
   https://www.geonames.org/, licensed under Creative Commons Attribution 4.0
   (https://creativecommons.org/licenses/by/4.0/). Attribution: GeoNames.
   The file keeps only latitude and longitude.
+- `src/cn/osm_border_data_test.mbt`: points near China's land border,
+  generated from OpenStreetMap country boundaries as published in Overture
+  Maps divisions release 2026-11-18.0. © OpenStreetMap contributors, data
+  available under the Open Database License 1.0
+  (https://www.openstreetmap.org/copyright,
+  https://opendatacommons.org/licenses/odbl/1-0/). The file holds only test
+  point coordinates (no boundary geometry) and is not part of the library.
 - `src/cn/public_vectors_data_test.mbt`: coordinates from two other
   libraries' test data.
   - gcoord, https://github.com/hujiulong/gcoord, file

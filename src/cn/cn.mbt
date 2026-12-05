@@ -82,10 +82,14 @@ pub fn out_of_china_bbox(lat : Double, lon : Double) -> Bool {
 /// outside the usual box (see `out_of_china_bbox`). NaN and infinite
 /// coordinates are outside China.
 /// The region comes from Natural Earth 1:10m countries (China point of view)
-/// and minor islands (public domain), corrected next to the land border with
-/// GeoNames towns (CC BY 4.0), simplified to about 200 m. Within about 2 km
-/// of China's land border, away from towns, the answer may fall on either
-/// side.
+/// and minor islands (public domain), with the land border's position taken
+/// from the U.S. State Department's LSIB v11.4 (public domain) except on the
+/// disputed borders with India and Bhutan and three disputed areas,
+/// simplified to about 100 m. Checked against OpenStreetMap: of 10 630
+/// points 1, 2, and 5 km from China's land border, 27 (all at 1-2 km and
+/// within 3.3 km of LSIB's line, where LSIB and OpenStreetMap draw the line
+/// differently, mostly on the Amur, Ussuri, and Argun rivers) fall on the
+/// other side.
 pub fn out_of_china(lat : Double, lon : Double) -> Bool {
   !in_china(lat, lon)
 }

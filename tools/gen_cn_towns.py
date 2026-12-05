@@ -4,16 +4,16 @@ The rule under test: every conversion in `cn` returns a point outside China
 unchanged, and offsets points inside China. Test points:
 
 1. GeoNames towns (https://www.geonames.org/, CC BY 4.0), a data set
-   independent of the Natural Earth borders used to build the region. Every
+   independent of the Natural Earth and LSIB borders used to build the region. Every
    town of 5000 or more people:
    - foreign towns (country not CN, HK, MO, TW) in the GCJ-02 box or within
      2 degrees of it: all of them, must be outside China;
    - foreign towns further away: every 5th, must be outside China;
    - towns in CN, HK, MO, TW: all of them, must be inside China.
-   Left out: towns within 0.03 degree (about 3 km) of China's land border,
-   where the simplified border is ambiguous, and towns that GeoNames assigns
-   to another country but Natural Earth's China point of view assigns to
-   China (disputed areas); both counts are written to the file header.
+   Left out: towns within 0.01 degree (about 1 km) of China's land border,
+   where the data sets differ, and towns that GeoNames assigns to another
+   country but Natural Earth's China point of view assigns to China
+   (disputed areas); both counts are written to the file header.
    A town that breaks the rule is listed by name as an exception.
 2. A grid every 0.5 degree (offset by 0.25) over the box and 1 degree beyond,
    classified from the rule, not from the generated region: outside China
@@ -21,17 +21,17 @@ unchanged, and offsets points inside China. Test points:
    (outside the Bohai), and foreign land or sea closer to foreign land than
    to Chinese land; inside are Chinese land and sea within 0.75 degree of it
    and closer to it, and the Bohai. Points within 0.05 degree of a deciding
-   distance, and points near the land border (where GeoNames towns correct
-   it), are left out; the white-box test covers the edges.
+   distance or within 0.06 degree of the land border are left out; the
+   white-box test covers the edges.
 
 GeoNames publishes a new dump every day, so the file records the dump's
 SHA-256 instead of checking one.
 
 Needs: pip install shapely
 Usage:
-    python3 tools/gen_cn_towns.py cities5000.txt cities1000.txt countries.geojson minor_islands.geojson
-(cities1000.txt is what tools/gen_china_boundary.py used; it is needed to
-rebuild the same region.)
+    python3 tools/gen_cn_towns.py cities5000.txt lsib.gpkg countries.geojson minor_islands.geojson
+(the LSIB GeoPackage and Natural Earth files are what tools/gen_china_boundary.py
+used; they are needed to rebuild the same region.)
 (cities5000.txt is inside https://download.geonames.org/export/dump/cities5000.zip)
 """
 import hashlib
@@ -47,7 +47,7 @@ import gen_china_boundary as gb  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "cn", "towns_data_test.mbt")
 CHINESE = {"CN", "HK", "MO", "TW"}
-NEAR_BORDER = 0.03
+NEAR_BORDER = 0.01
 NEAR_BOX = 2.0
 WORLD_SAMPLE = 5
 MARGIN = 0.05
@@ -74,12 +74,13 @@ def main():
         sys.exit(__doc__)
     raw = open(sys.argv[1], "rb").read()
     digest = hashlib.sha256(raw).hexdigest()
-    towns1000, _ = gb.read_towns(sys.argv[2])
+    lsib = gb.read_lsib(sys.argv[2])
     countries = gb.load("countries", sys.argv[3])
     minor = gb.load("minor", sys.argv[4])
-    region, _ = gb.build(countries, minor, towns1000)
+    region, _ = gb.build(countries, minor, lsib)
     region = prepared.prep(region.simplify(gb.TOL, preserve_topology=True))
     china_land, foreign_land, _, _ = gb.lands(countries, minor)
+    china_land, foreign_land, _, _ = gb.lsib_border(china_land, foreign_land, lsib)
     pchina = prepared.prep(china_land)
     border = china_land.boundary.intersection(foreign_land.buffer(0.002)).buffer(NEAR_BORDER)
     border = prepared.prep(border)
@@ -121,7 +122,7 @@ def main():
     bohai = prepared.prep(Polygon(gb.BOHAI).buffer(-MARGIN))
     bohai_near = prepared.prep(Polygon(gb.BOHAI).buffer(MARGIN))
     land_border = china_land.boundary.intersection(foreign_land.buffer(0.002))
-    border_zone = prepared.prep(land_border.buffer(gb.BORDER_STRIP + gb.TOWN_REACH[0][1] + MARGIN))
+    border_zone = prepared.prep(land_border.buffer(NEAR_BORDER + MARGIN))
     grid_out, grid_in = [], []
     lat = gb.S - 1.0 + 0.25
     while lat < gb.N + 1.0:

@@ -1,7 +1,8 @@
 // Tests for the rule "offset only inside China": every conversion returns a
 // point outside China unchanged, and offsets points inside China.
 // City coordinates are city centres, each well away (>= 10 km) from any land
-// border, so the uncertainty of the borders (about 2 km) cannot flip them.
+// border, so differences between border data sets cannot flip them. Points
+// next to the land border are tested in osm_border_test.mbt.
 
 ///|
 /// All eight conversions of the package.
@@ -336,10 +337,12 @@ test "grid: outside points never move, inside points are offset" {
 
 ///|
 /// Found by an adversarial review of 0.2.3 before release: Natural Earth's
-/// land border is 1-3 km off at several twin towns, and foreign seas next to
+/// land border is 1-3 km off at several twin towns (up to 20 km elsewhere,
+/// hence the LSIB border since 0.2.4), and foreign seas next to
 /// Chinese land (Peter the Great Gulf, off Rason, Korea Bay) were counted as
 /// Chinese coastal water. Coordinates are town centres as commonly
-/// published, not GeoNames points.
+/// published, not GeoNames points; every one is on the same side in
+/// OpenStreetMap.
 test "border twin towns and neighbouring seas are on the right side" {
   let foreign : Array[(String, Double, Double)] = [
     ("Mong Cai", 21.526, 107.962),
@@ -350,7 +353,9 @@ test "border twin towns and neighbouring seas are on the right side" {
     ("Hyesan", 41.4017, 128.1775),
     ("Hyesan 2", 41.4, 128.1833),
     ("Sinuiju", 40.1, 124.4),
-    ("Namyang", 42.95, 129.85),
+    // 2.5 km inside North Korea in OpenStreetMap; the commonly published
+    // 42.95, 129.85 is 80 m from the border, on the Tumen.
+    ("Namyang", 42.95, 129.88),
     ("Lao Cai", 22.4856, 103.9707),
     ("Muse", 23.9833, 97.9),
     ("Zabaykalsk", 49.6333, 117.3167),
