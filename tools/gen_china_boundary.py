@@ -11,22 +11,27 @@ script builds the China region:
    Earth does not contain (EXTRA_CHINA: Pratas Island, Fiery Cross Reef, ...).
 2. Foreign land: every other country, plus minor islands closer to a
    foreign country than to China and within 0.5 degree of it.
-3. Chinese waters: sea within COAST degrees (about 83 km) of Chinese land
+3. Land border position: Natural Earth's 1:10m land border is up to 20 km
+   off. Within CORRIDOR degrees (about 33 km) of China's borders with
+   Afghanistan, Kazakhstan, Kyrgyzstan, Laos, Mongolia, Myanmar, Nepal,
+   North Korea, Pakistan, Russia, Tajikistan, and Vietnam, and of the
+   Sikkim section of the border with India, the line is taken from the U.S.
+   Department of State's Large Scale International Boundaries (LSIB) v11.4
+   (public domain): the corridor is cut along LSIB's lines and each piece
+   goes, as a whole, to the side where most of its land lies in Natural
+   Earth's China view (see lsib_border). The rest of the border with India,
+   and the border with Bhutan, are disputed along their length and keep
+   Natural Earth's China view, as do three disputed areas inside the
+   corridor (KEEP_NE: Kalapani, the Karakoram from K2 to Gasherbrum, and
+   the China-Myanmar-India tri-junction).
+4. Chinese waters: sea within COAST degrees (about 83 km) of Chinese land
    that is closer to Chinese land than to foreign land (a median line,
    computed in STEP-degree rings and rounded towards the foreign side), plus
    the whole Bohai inside its closing line (BOHAI).
-4. Land border corrections: Natural Earth's land border is off by 1-3 km
-   in places (Mong Cai, Hyesan, and Khorgos fall on the Chinese side). Next
-   to the land border the nearest town decides: every GeoNames town of
-   1000+ people (CC BY 4.0) within BORDER_STRIP degrees of the border hands
-   the part of its Voronoi cell (among those towns) within TOWN_REACH
-   degrees (about 2 km, 4 km from 20 000 people, 5.5 km from 100 000) to
-   the country GeoNames gives it. Towns in India are skipped:
-   that whole border is disputed, and Natural Earth's China view is kept.
-5. The region is clipped to the usual GCJ-02 box, simplified (TOL degrees,
-   about 200 m), clipped to 1-degree cells, and written with a per-cell
-   index: each cell is outside China, all China, or a list of rings tested
-   with the even-odd rule.
+5. The region is clipped to the usual GCJ-02 box, simplified (TOL degrees),
+   clipped to 1-degree cells, and written with a per-cell index: each cell
+   is outside China, all China, or a list of rings tested with the even-odd
+   rule.
 
 A self-check runs before writing: Chinese cities, islands, and seas must be
 inside; foreign capitals, border towns, coasts, islands, and seas must be
@@ -34,22 +39,23 @@ outside.
 
 Needs: pip install shapely
 Usage:
-    python3 tools/gen_china_boundary.py cities1000.txt [countries.geojson [minor_islands.geojson]]
-(cities1000.txt is inside https://download.geonames.org/export/dump/cities1000.zip;
-GeoNames changes daily, so its SHA-256 is written to the output instead of
-checked.) Without paths the Natural Earth files are downloaded from Natural
-Earth's GitHub mirror. Their SHA-256 is checked.
+    python3 tools/gen_china_boundary.py lsib.gpkg [countries.geojson [minor_islands.geojson]]
+lsib.gpkg is data/DoS_LSIB_v11_4_24Feb2025.gpkg inside the inner zip of
+https://data.geodata.state.gov/LSIB.zip. Without paths the Natural Earth
+files are downloaded from Natural Earth's GitHub mirror. Every file's SHA-256
+is checked.
 """
 
 import hashlib
 import json
 import math
 import os
+import sqlite3
 import sys
 import urllib.request
 
-from shapely import voronoi_polygons
-from shapely.geometry import MultiPoint, Point, Polygon, box, shape
+from shapely import from_wkb, polygonize
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
@@ -68,11 +74,7 @@ INSIDE = {"CHN", "HKG", "MAC", "SCR"}  # China, including Hong Kong and Macau
 W, S, E, N = 72.004, 0.8293, 137.8347, 55.8271
 COAST = 0.75  # Chinese coastal water kept, degrees from Chinese land (~83 km)
 STEP = 0.02  # ring width of the median-line computation, degrees (~2 km)
-TOL = 0.002  # simplification tolerance, degrees (about 200 m)
-BORDER_STRIP = 0.05  # towns this close (degrees) to the land border are checked
-# A town claims its Voronoi cell up to this radius (degrees), by population.
-TOWN_REACH = ((100000, 0.05), (20000, 0.035), (0, 0.02))
-CHINESE_CC = {"CN", "HK", "MO", "TW"}  # GeoNames country codes of China
+TOL = 0.001  # simplification tolerance, degrees (about 100 m)
 # The Bohai inside its closing line (Laotieshan to Penglai): internal waters.
 BOHAI = [(117.0, 37.0), (120.75, 37.0), (120.75, 37.83), (121.15, 38.73),
          (121.15, 41.3), (117.0, 41.3)]
@@ -86,6 +88,33 @@ EXTRA_CHINA = {
     "Johnson South Reef": (9.72, 114.28), "Gaven Reef": (10.21, 114.22),
     "Hughes Reef": (9.91, 114.50),
 }
+# U.S. Department of State Large Scale International Boundaries v11.4
+# (24 Feb 2025, public domain): the GeoPackage inside
+# https://data.geodata.state.gov/LSIB.zip (inner DoS_LSIB_v11_4_24Feb2025.zip,
+# SHA-256 d0486e47...49a67, data/DoS_LSIB_v11_4_24Feb2025.gpkg).
+LSIB_SHA = "1e2723fc1e699531353706e5c8f584d93547b6564417a6f59d2e990142ee1c12"
+LSIB_TABLE = "Department of State LSIB v11.4 24Feb2025"
+# China's land borders whose position is taken from LSIB. Which side is China
+# still follows Natural Earth's China point of view. The borders with India
+# and Bhutan are disputed along their length and keep Natural Earth's line,
+# except the Sikkim section of the border with India (SIKKIM, settled in 1890).
+LSIB_BORDERS = {"AF", "KG", "KP", "KZ", "LA", "MM", "MN", "NP", "PK", "RU", "TJ", "VN"}
+SIKKIM = (88.0, 27.0, 89.0, 28.2)  # lon/lat box of the Sikkim section
+CORRIDOR = 0.3  # degrees each side of those borders where LSIB decides (~33 km)
+# Disputed areas inside the corridor where Natural Earth's China view is kept
+# as it is (lon/lat boxes): LSIB draws other countries' claims there.
+KEEP_NE = {
+    "Kalapani": (80.6, 29.9, 81.3, 30.5),
+    "Karakoram, K2 to Gasherbrum": (76.0, 35.3, 78.0, 36.1),
+    "China-Myanmar-India tri-junction": (97.0, 27.8, 97.6, 28.4),
+}
+# Outside KEEP_NE at most this share of a corridor piece may lie on its
+# minority side in Natural Earth's China view, or the script stops: then
+# LSIB's lines do not separate the two sides, and the vote would decide
+# something close. (A piece would flip only past 50%.)
+VOTE_MARGIN = 0.15
+SEA_ENDS = 3  # LSIB lines that end at sea: the Yalu, Tumen, and Beilun mouths
+SEA_EXTENSION = 0.6  # degrees; lines ending at sea are extended this far
 CELL_LON0, CELL_LAT0, NCOLS, NROWS = 72, 0, 66, 56  # 1-degree cells
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "cn", "boundary_data.mbt")
 
@@ -149,7 +178,9 @@ CHINA = {
     "Fiery Cross Reef": (9.549, 112.889),
     "Bohai 38.8,120.0": (38.8, 120.0), "Bohai 39.0,120.0": (39.0, 120.0),
     "Bohai 39.2,120.3": (39.2, 120.3), "Bohai 38.5,120.0": (38.5, 120.0),
-    "Hekou (GeoNames)": (22.53851, 104.01109), "Dandong": (40.0, 124.35),
+    # GeoNames puts Hekou at 22.5385, 104.0111, which OpenStreetMap and LSIB
+    # both place 0.4 km inside Vietnam; this point is 2 km inside China.
+    "Hekou": (22.53, 103.97), "Dandong": (40.0, 124.35),
     "Dongxing": (21.5478, 107.9719), "Ruili": (24.0128, 97.8517),
     "Erenhot": (43.6531, 111.9775), "Manzhouli": (49.5978, 117.4339),
     "Heihe (gcoord)": (50.2434852, 127.5209846),
@@ -204,6 +235,108 @@ def lands(countries, minor):
     return china_land, foreign_land, len(china_islets), len(foreign_islets)
 
 
+def read_lsib(path):
+    """All LSIB lines near the box, and the rank-1 China borders in
+    LSIB_BORDERS."""
+    with open(path, "rb") as fh:
+        got = hashlib.sha256(fh.read()).hexdigest()
+    if got != LSIB_SHA:
+        sys.exit(f"LSIB: SHA-256 mismatch: {got}")
+    frame = box(W - 4.0, S - 4.0, E + 4.0, N + 4.0)
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    lines, china_lines = [], []
+    for c1, c2, rank, blob in db.execute(
+            f'SELECT CC1, CC2, RANK, geom FROM "{LSIB_TABLE}"'):
+        # GeoPackage geometry: 8-byte header, an envelope, then WKB.
+        env = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(blob[3] >> 1) & 7]
+        g = from_wkb(bytes(blob[8 + env:]))
+        if not frame.intersects(g):
+            continue
+        lines.append(g)
+        other = {c1, c2} - {"CN"}
+        if rank != "1" or "CN" not in (c1, c2):
+            continue
+        if other <= LSIB_BORDERS:
+            china_lines.append(g)
+        elif other == {"IN"}:
+            sikkim = g.intersection(box(*SIKKIM))
+            if not sikkim.is_empty:
+                china_lines.append(sikkim)
+    db.close()
+    return lines, china_lines
+
+
+def extend_at_sea(lines, corridor):
+    """LSIB lines that stop inside the corridor (at the Yalu, Tumen, and
+    Beilun mouths, out at sea) extended straight on by SEA_EXTENSION, so
+    that they cut the corridor in two. lsib_border checks there are
+    SEA_ENDS of them, so a line that misses a junction on land is caught."""
+    ends = {}
+    for ln in lines:
+        for a, b in ((ln.coords[0], ln.coords[1]), (ln.coords[-1], ln.coords[-2])):
+            key = (round(a[0], 7), round(a[1], 7))
+            ends.setdefault(key, []).append((a, b))
+    edge = corridor.boundary
+    out = []
+    for key, items in ends.items():
+        if len(items) != 1:
+            continue
+        (x, y), (px, py) = items[0]
+        if edge.distance(Point(x, y)) < 1e-6:
+            continue
+        dx, dy = x - px, y - py
+        n = math.hypot(dx, dy)
+        out.append(LineString([(x, y), (x + dx / n * SEA_EXTENSION, y + dy / n * SEA_EXTENSION)]))
+    return out
+
+
+def lsib_border(china_land, foreign_land, lsib):
+    """Move the land border to LSIB's line.
+
+    Within CORRIDOR of the borders in LSIB_BORDERS, the corridor is cut along
+    every LSIB line there (borders between neighbours and disputed-area lines
+    included; the SEA_ENDS lines that end at sea extended). Each piece goes to
+    China or abroad as a whole, by where most of its land lies in Natural
+    Earth's China view; outside KEEP_NE no piece may have more than
+    VOTE_MARGIN on its minority side. Inside KEEP_NE Natural Earth's China view is kept unchanged.
+    Returns the new lands, the number of pieces, and the largest minority
+    share.
+    """
+    lines, china_lines = lsib
+    corridor = unary_union(china_lines).buffer(CORRIDOR, 8)
+    keep = unary_union([box(*b) for b in KEEP_NE.values()])
+    inside = [p for ln in lines if ln.intersects(corridor)
+              for p in parts(ln.intersection(corridor)) if p.geom_type == "LineString"]
+    noded = parts(unary_union(inside))
+    sea = extend_at_sea(noded, corridor)
+    if len(sea) != SEA_ENDS:
+        sys.exit(f"expected {SEA_ENDS} LSIB lines ending at sea, found {len(sea)}: "
+                 f"{[ln.coords[0] for ln in sea]}")
+    cuts = unary_union([corridor.boundary] + noded + sea)
+    land = unary_union([china_land, foreign_land])
+    to_china, to_foreign, pieces, worst = [], [], 0, 0.0
+    for face in parts(polygonize(parts(cuts))):
+        if not corridor.contains(face.representative_point()):
+            continue
+        face = face.difference(keep)
+        c = face.intersection(china_land)
+        f = face.intersection(foreign_land)
+        if c.area + f.area == 0.0:
+            continue
+        pieces += 1
+        minority = min(c.area, f.area) / (c.area + f.area)
+        worst = max(worst, minority)
+        if minority > VOTE_MARGIN:
+            p = face.representative_point()
+            sys.exit(f"corridor piece at {p.y:.3f}N {p.x:.3f}E is {minority:.1%} on its "
+                     "minority side in Natural Earth: LSIB does not separate the sides")
+        (to_china if c.area > f.area else to_foreign).append(face.intersection(land))
+    changed = corridor.difference(keep)
+    china = unary_union([china_land.difference(changed)] + to_china)
+    foreign = unary_union([foreign_land.difference(changed)] + to_foreign)
+    return china, foreign, pieces, worst
+
+
 def chinese_waters(china_land, foreign_land):
     """Sea within COAST of Chinese land and closer to it than to foreign land.
 
@@ -221,59 +354,16 @@ def chinese_waters(china_land, foreign_land):
     return unary_union(rings)
 
 
-def read_towns(path):
-    """GeoNames towns as (name, country code, lat, lon, population), and the
-    file's SHA-256."""
-    raw = open(path, "rb").read()
-    towns = []
-    for line in raw.decode("utf-8").splitlines():
-        f = line.split("\t")
-        towns.append((f[1], f[8], float(f[4]), float(f[5]), int(f[14] or 0)))
-    return towns, hashlib.sha256(raw).hexdigest()
-
-
-def border_fixes(china_land, foreign_land, towns):
-    """Areas to hand to China and to foreign countries next to the land border:
-    around every GeoNames town near the border, the part of its Voronoi cell
-    within TOWN_REACH goes to the town's country. Also returns the towns that
-    Natural Earth put on the wrong side."""
-    border = china_land.boundary.intersection(foreign_land.buffer(0.002))
-    strip = border.buffer(BORDER_STRIP)
-    # India's border with China is disputed along its whole length; there
-    # Natural Earth's China view is kept.
-    near = [t for t in towns if t[1] != "IN" and strip.contains(Point(t[3], t[2]))]
-    pts = MultiPoint([(t[3], t[2]) for t in near])
-    cells = voronoi_polygons(pts, extend_to=strip.envelope.buffer(1.0))
-    by_point = {}
-    for cell in cells.geoms:
-        for k, t in enumerate(near):
-            if k not in by_point and cell.contains(Point(t[3], t[2])):
-                by_point[k] = cell
-                break
-    to_china, to_foreign, fixed = [], [], []
-    for k, (name, cc, lat, lon, pop) in enumerate(near):
-        p = Point(lon, lat)
-        chinese = cc in CHINESE_CC
-        if k not in by_point:
-            continue
-        reach = next(r for least, r in TOWN_REACH if pop >= least)
-        piece = by_point[k].intersection(p.buffer(reach, 16))
-        (to_china if chinese else to_foreign).append(piece)
-        if chinese != china_land.contains(p):
-            fixed.append(f"{name} ({cc})")
-    return unary_union(to_china), unary_union(to_foreign), fixed
-
-
-def build(countries, minor, towns):
+def build(countries, minor, lsib):
     """The China region inside the box, before simplification, and a summary
     of what went into it."""
     china_land, foreign_land, n_china, n_foreign = lands(countries, minor)
+    china_land, foreign_land, pieces, worst = lsib_border(china_land, foreign_land, lsib)
     waters = chinese_waters(china_land, foreign_land)
     bohai = Polygon(BOHAI).difference(foreign_land)
     region = unary_union([china_land, waters, bohai]).difference(foreign_land)
-    to_china, to_foreign, fixed = border_fixes(china_land, foreign_land, towns)
-    region = unary_union([region.difference(to_foreign), to_china])
-    info = {"china_islets": n_china, "foreign_islets": n_foreign, "fixed": fixed}
+    info = {"china_islets": n_china, "foreign_islets": n_foreign, "pieces": pieces,
+            "worst": worst}
     return region.intersection(box(W, S, E, N)), info
 
 
@@ -301,10 +391,10 @@ def even_odd(rings, lon, lat):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    towns, towns_sha = read_towns(sys.argv[1])
+    lsib = read_lsib(sys.argv[1])
     countries = load("countries", sys.argv[2] if len(sys.argv) > 2 else None)
     minor = load("minor", sys.argv[3] if len(sys.argv) > 3 else None)
-    region, info = build(countries, minor, towns)
+    region, info = build(countries, minor, lsib)
     n_china_islets, n_foreign_islets = info["china_islets"], info["foreign_islets"]
     region = region.simplify(TOL, preserve_topology=True)
 
@@ -353,13 +443,16 @@ def main():
     out = [
         "// Generated by tools/gen_china_boundary.py. Do not edit.",
         "// Source: Natural Earth 1:10m admin-0 countries, China point of view, and",
-        "// 1:10m minor islands (v5.1.2, public domain), https://www.naturalearthdata.com/",
-        "// and GeoNames cities1000 (https://www.geonames.org/, CC BY 4.0),",
-        f"// dump SHA-256 {towns_sha}.",
+        "// 1:10m minor islands (v5.1.2, public domain), https://www.naturalearthdata.com/;",
+        "// land border position from U.S. Department of State LSIB v11.4 (public domain),",
+        "// https://geodata.state.gov/.",
         f"// China region: Chinese land and {n_china_islets} Chinese islets, plus the sea within",
         f"// {COAST} deg of them that is closer to China than to foreign land",
-        f"// ({n_foreign_islets} foreign islets added), plus the Bohai; land border corrected",
-        f"// at {len(info['fixed'])} GeoNames towns; simplified to {TOL} deg.",
+        f"// ({n_foreign_islets} foreign islets added), plus the Bohai; land border from",
+        f"// LSIB in {info['pieces']} corridor pieces (largest share on a piece's minority",
+        f"// side in Natural Earth: {info['worst']:.1%}); Natural Earth's China view kept in",
+        f"// {', '.join(KEEP_NE)};",
+        f"// simplified to {TOL} deg.",
         f"// 1-degree cells from ({CELL_LON0}E, {CELL_LAT0}N): {nfull} full, {npart} partial;",
         f"// {len(ring_start) - 1} rings, {len(xy) // 2} vertices.",
         "",
@@ -405,7 +498,6 @@ def main():
         fh.write("\n".join(out))
     print(f"wrote {OUT}: {nfull} full cells, {npart} partial, {len(ring_start) - 1} rings, "
           f"{len(xy) // 2} vertices, {n_china_islets} Chinese and {n_foreign_islets} foreign islets")
-    print("border corrections:", ", ".join(info["fixed"]))
 
 
 if __name__ == "__main__":

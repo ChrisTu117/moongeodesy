@@ -91,7 +91,11 @@ test "PRCoords border and cusp vectors" {
     "PRCoords: \{inside} inside, \{outside} outside; max |d| \{worst} deg",
   )
   assert_eq(inside + outside, 80)
-  assert_true(inside >= 45)
+  // 43 inside. Two of PRCoords' border points, 47.927785, 118.599613 and
+  // 23.244292, 105.476997, are 1.5 km into Mongolia and 0.3 km into Vietnam
+  // in both OpenStreetMap and LSIB; 0.2.3 (Natural Earth's border) had them
+  // in China.
+  assert_eq(inside, 43)
   assert_true(worst < 1.0e-12)
 }
 

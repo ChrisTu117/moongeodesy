@@ -249,8 +249,9 @@ is in brackets.
 | Lambert / Albers conic | 1792 points on 18 projections (oblate and a sphere) vs 50-digit evaluation of the EPSG GN 7-2 / Snyder formulas; PROJ 9.5; IOGP GIGS 5102/5103/5109; EPSG and Snyder worked examples | < 25 nm (19 nm); PROJ < 0.25 µm, except 6 mm on parallels 1e-4° apart, where PROJ's own formula loses digits; GIGS < 1 mm (Lambert) and < 5 mm (Albers), the same differences PROJ shows (GIGS allows 3–5 cm) |
 | WMM2025 | NOAA's 100 official double-precision test points; report Tables 3b, 3d, 6; 119 points vs an independent 40-digit evaluation | Y within the file's rounding; Z < 2.5e-6 nT and X, H, F < 1e-3 nT (7.2e-4), differences that the independent evaluation shows are in the file (see [notes](src/magnetic/README.mbt.md)); worked example to 10 decimals; independent < 1e-10 nT |
 | GCJ-02 / BD-09 | 200 points vs `coord-convert`: GCJ-02 and BD-09 on the 110 inside China (the other 90 are foreign land or open sea, which `coord-convert` offsets and this library leaves unchanged by design) | < 1e-11° |
-| Other libraries' public test data | gcoord's 664 Chinese cities (MIT) and out-of-China cases; PRCoords' 80 border and cusp vectors (CC0) | gcoord: WGS-84 → GCJ-02 7.3e-6° (gcoord asserts 5e-5), GCJ-02 → BD-09 9.8e-8°; PRCoords: 45 inside China < 1e-12°, 35 just outside unchanged; one documented case (Heihe's GCJ-02/BD-09 values lie across the Amur border) |
-| Offset only inside China | all 8 conversions on GeoNames towns of 5000+ people (CC BY 4.0; independent of Natural Earth, which draws the region; near the land border GeoNames towns also correct the region, so there the hand-picked twin towns are the independent check): every foreign town in or within 2° of the GCJ-02 box, every 5th elsewhere in the world, every town in China, Hong Kong, Macau, Taiwan (except 39 within 3 km of China's land border and 11 disputed); a 0.5° grid; border twin towns; points 200 m and 900 m from every vertex of the China region | 23 792 foreign towns and 11 181 outside grid points unchanged by every conversion; 3 234 Chinese towns and 4 041 inside grid points offset, round trips < 1e-9°; no exceptions |
+| Other libraries' public test data | gcoord's 664 Chinese cities (MIT) and out-of-China cases; PRCoords' 80 border and cusp vectors (CC0) | gcoord: WGS-84 → GCJ-02 7.3e-6° (gcoord asserts 5e-5), GCJ-02 → BD-09 9.8e-8°; PRCoords: 43 inside China < 1e-12°, 37 just outside unchanged (two border points are 1.5 km into Mongolia and 0.3 km into Vietnam in OpenStreetMap and LSIB); one documented case (Heihe's GCJ-02/BD-09 values lie across the Amur border) |
+| Offset only inside China | all 8 conversions on GeoNames towns of 5000+ people (CC BY 4.0; independent of Natural Earth and LSIB, which draw the region): every foreign town in or within 2° of the GCJ-02 box, every 5th elsewhere in the world, every town in China, Hong Kong, Macau, Taiwan (except 15 within 1 km of China's land border and 11 disputed); a 0.5° grid; border twin towns; points 200 m and 900 m from every vertex of the China region | 23 808 foreign towns and 11 252 outside grid points unchanged by every conversion; 3 242 Chinese towns and 4 090 inside grid points offset, round trips < 1e-9°; no exceptions |
+| China's land border vs OpenStreetMap | points 1, 2, and 5 km into each side of China's land borders, every 0.1°, except the disputed borders with India (outside Sikkim) and Bhutan and other disputed areas (OpenStreetMap via Overture Maps, ODbL; a third source) | 10 603 of 10 630 on OpenStreetMap's side (5 km: all 3 145); the 27 others (1–2 km, each within 3.3 km of LSIB's line) are where LSIB and OpenStreetMap differ, listed and counted in the test. 0.2.3 (Natural Earth's border) had 1 702 on the wrong side |
 
 Every reference data set has a generator in
 [`tools/`](https://github.com/ChrisTu117/moongeodesy/tree/main/tools) (Python;
@@ -278,11 +279,15 @@ above 8 nm):
   China here is Chinese land (with Hong Kong, Macau, and Taiwan), the
   Bohai, and the sea within 0.75° (about 83 km) of Chinese land that is
   closer to it than to foreign land, from Natural Earth 1:10m countries
-  (China point of view) and minor islands; next to the land border the
-  nearest GeoNames town decides. Foreign countries, their coasts and
-  islands (Seoul, Hanoi, Naha, Penang, ...), the open sea, and the rest of
-  the world are outside. Within about 2 km of China's land border, away
-  from towns, either answer is possible. Within about 730 m (2 km for BD-09) of the region's edge, a Chinese
+  (China point of view) and minor islands, with the land border's position
+  from the U.S. State Department's LSIB v11.4 (the disputed borders with
+  India and Bhutan, and three disputed areas, keep Natural Earth's China
+  view). Foreign countries,
+  their coasts and islands (Seoul, Hanoi, Naha, Penang, ...), the open sea,
+  and the rest of the world are outside. Against OpenStreetMap, every
+  point 5 km from China's land border is on the right side; at 1–2 km, 27
+  of 7 485 are not, where LSIB and OpenStreetMap draw the line differently
+  (mostly the Amur, Ussuri, and Argun rivers). Within about 730 m (2 km for BD-09) of the region's edge, a Chinese
   point's GCJ-02 value can lie outside China; the inverse then returns it
   unchanged, like any foreign point.
   Open-source implementations are reported to agree with the official,
@@ -361,11 +366,12 @@ a smoke test.
   `coord-convert`, MIT); the iterative exact inverses are our own.
 - MGRS letter tables follow NGA's GeoTrans / GeographicLib `MGRS`.
 - The China border data is Natural Earth 1:10m countries and minor islands
-  (public domain), corrected next to the land border with GeoNames towns
-  (CC BY 4.0, attribution: GeoNames, https://www.geonames.org/).
+  (public domain), with the land border's position from the U.S. Department
+  of State's Large Scale International Boundaries v11.4 (public domain).
 - Test data: GeodTest (Karney, CC0); gcoord's China cities (MIT) and PRCoords vectors (CC0), in
   `src/cn/public_vectors_data_test.mbt`; GeoNames towns (CC BY 4.0, in
-  `src/cn/towns_data_test.mbt`); IOGP GIGS test dataset 2.1 (© IOGP, used
+  `src/cn/towns_data_test.mbt`); OpenStreetMap border points (© OpenStreetMap
+  contributors, ODbL, via Overture Maps, in `src/cn/osm_border_data_test.mbt`); IOGP GIGS test dataset 2.1 (© IOGP, used
   under the [GIGS Terms of Use](https://gigs.iogp.org/TermsOfUse), in
   `src/conic/gigs_data_test.mbt` only); the other vectors are generated by
   `tools/` with `geographiclib`, PROJ (`pyproj`), `mgrs`, `coord-convert`,
@@ -392,6 +398,15 @@ area) is about 1.8k lines, `conic` about 1.4k and `magnetic` about 0.5k.
 ## History
 
 ### December 2026: follow-up to the November review
+
+- Cross-check against OpenStreetMap: Natural Earth's land border, which
+  0.2.3 used, is up to 20 km off; OpenStreetMap put 1 702 of 10 630 points
+  1–5 km from the border on the other side (902 of them foreign points that
+  were offset). The land border's position now comes from LSIB v11.4, and
+  a new test checks those 10 630 OpenStreetMap points (27 exceptions, all
+  within 3.3 km of LSIB's line, pinned). The GeoNames town corrections are
+  gone; two PRCoords border points and one twin-town coordinate turned out
+  to be on the foreign side (0.2.4).
 
 - December review: coordinates outside China were still offset — BD-09 was
   applied everywhere and the open sea inside the box got GCJ-02. Rewritten
