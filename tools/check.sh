@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Runs every automated check in docs/十一月验收清单.md and prints PASS/FAIL
-# per checklist ID. Needs the MoonBit toolchain (`moon`) and python3; the
-# public-repo check needs network access.
+# Runs every automated check in docs/说法与测试对照表.md (the table that maps
+# each README statement to its test) and prints PASS/FAIL per ID. Needs the
+# MoonBit toolchain (`moon`) and python3; the public-repo check needs network
+# access, and so does X1 (it installs the outside tools from PyPI into a
+# temporary venv; it is skipped if python3 has no venv module).
 #
-#   bash tools/acceptance.sh            # everything
-#   bash tools/acceptance.sh --quick    # skip the per-backend example runs
+#   bash tools/check.sh            # everything
+#   bash tools/check.sh --quick    # skip the per-backend example runs
 #
 # Set MOON_TARGET_DIR to build somewhere other than ./_build.
 set -u
@@ -20,8 +22,12 @@ FAILS=0
 run() {
   local id="$1" desc="$2"
   shift 2
-  if "$@" >"$LOG" 2>&1; then
+  "$@" >"$LOG" 2>&1
+  local rc=$?
+  if [ "$rc" = 0 ]; then
     printf 'PASS  %-4s %s\n' "$id" "$desc"
+  elif [ "$rc" = 2 ] && [ "$id" = X1 ]; then
+    printf 'SKIP  %-4s %s (%s)\n' "$id" "$desc" "$(tail -n 1 "$LOG")"
   else
     printf 'FAIL  %-4s %s\n' "$id" "$desc"
     tail -n 20 "$LOG" | sed 's/^/        /'
@@ -63,7 +69,7 @@ port_sources() {
 }
 
 ai_docs() {
-  [ -s docs/十一月新增功能说明.md ] && grep -q '## AI assistance' README.md
+  [ -s docs/十一月新增功能说明.md ] && grep -q '## How it was built' README.md
 }
 
 readme_sync() {
@@ -117,7 +123,7 @@ moonc_version() {
 
 readme_sections() {
   local h
-  for h in "## Goals" "## Install" "## Usage" "## Reproduce"; do
+  for h in "## Goals" "## Install" "## Usage" "## How it is verified" "## Limitations"; do
     grep -q "^$h" README.md || { echo "README has no '$h'"; return 1; }
   done
 }
@@ -129,24 +135,32 @@ ci_steps() {
   done
 }
 
+external_check() {
+  if ! python3 -c 'import venv' >/dev/null 2>&1; then
+    echo "python3 venv not available; run tools/check_external.sh elsewhere"
+    return 2
+  fi
+  bash tools/check_external.sh
+}
+
 coverage() {
   # moon coverage only reports from the default build directory.
   moon coverage analyze -- -f summary | python3 tools/coverage.py 90
 }
 
-echo "== Official acceptance criteria (V, announced 2026-11-27)"
+echo "== Toolchain, README, CI, coverage (V)"
 run V1 "moonc 1.0.0-rc1 or later" moonc_version
-run V4 "README: goals, install, usage, reproduce" readme_sections
+run V4 "README: goals, install, usage, verification, limitations" readme_sections
 run V5 "CI covers check, build, and test" ci_steps
 run V7 "library line coverage at least 90%" coverage
 
-echo "== Official acceptance rules (A)"
+echo "== Repository, licence, sources (A)"
 run A1 "MoonBit is the main language" moonbit_share
 run A2 "public repository" public_repo
-run A3 "continuous commits this period" november_history
+run A3 "continuous commits since November" november_history
 run A8 "open-source licence (MIT)" license_ok
 run A9 "porting sources and licences stated" port_sources
-run A10 "AI work explained (Chinese notes, README section)" ai_docs
+run A10 "how the code was built (Chinese notes, README section)" ai_docs
 
 echo "== Build and test (C, same as CI)"
 run C1 "moon check --deny-warn" moon check --deny-warn "${TD[@]}"
@@ -162,10 +176,13 @@ fi
 run C8 "CLI commands from the README" cli_commands
 run C9 "moon package --list" moon package --list "${TD[@]}"
 
+echo "== Outside tools (X)"
+run X1 "README numbers recomputed by PROJ, geographiclib, pygeomag, mgrs, coord-convert" external_check
+
 rm -f "$LOG"
 echo
 if [ "$FAILS" = 0 ]; then
-  echo "All automated checks passed. Manual items: see docs/十一月验收清单.md (V8, M1-M4)."
+  echo "All automated checks passed. Manual items: see docs/说法与测试对照表.md (V8, M1-M4)."
 else
   echo "$FAILS check(s) failed."
   exit 1

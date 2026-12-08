@@ -81,7 +81,7 @@ fn check_point(lat : Double, lon : Double) -> Unit raise {
 }
 
 ///|
-/// Acceptance feedback: coordinates abroad (Seoul, Hanoi, ...) were offset
+/// Regression (#32, outside report): coordinates abroad (Seoul, Hanoi, ...) were offset
 /// because only the bounding box was checked.
 test "foreign cities are not offset" {
   let cities : Array[(String, Double, Double)] = [
@@ -177,7 +177,7 @@ test "round trip over the whole box" {
 ///|
 /// Coastal towns, airports, and islands abroad: the previous data simplified
 /// foreign coasts to about 5 km and dropped small islands, so these were
-/// offset (found by an audit before the November review).
+/// offset (found by our own GeoNames audit, #38).
 test "foreign coasts and islands are not offset" {
   let places : Array[(String, Double, Double)] = [
     ("Kota Kinabalu", 5.9804, 116.0735),
