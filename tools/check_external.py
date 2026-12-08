@@ -5,10 +5,10 @@ Runs each command-line example from the README (and the GCJ-02 conversion
 on a list of named places), then recomputes the same quantity with an
 outside tool and prints one row per value: ours, theirs, difference, bound.
 
-    uv run --no-project --with pyproj --with geographiclib --with mgrs \
-        --with 'pygeomag>=1.1' --with coord-convert python tools/check_external.py
+    bash tools/check_external.sh
 
-(or pip install those five packages and run it with python3). Last run
+which installs pyproj, geographiclib, mgrs, pygeomag>=1.1, and coord-convert
+(without its dependencies) into a temporary venv and runs this script. Last run
 with pyproj 3.7.2 (PROJ 9.5.1), geographiclib 2.1, mgrs 1.7.1, pygeomag
 1.1.0, coord-convert 0.2.1: 93 of 93 agree. Set MOON_TARGET_DIR to build
 somewhere other than ./_build.

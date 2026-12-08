@@ -2,7 +2,8 @@
 # Runs every automated check in docs/说法与测试对照表.md (the table that maps
 # each README statement to its test) and prints PASS/FAIL per ID. Needs the
 # MoonBit toolchain (`moon`) and python3; the public-repo check needs network
-# access, and X1 needs `uv` (it is skipped without it).
+# access, and so does X1 (it installs the outside tools from PyPI into a
+# temporary venv; it is skipped if python3 has no venv module).
 #
 #   bash tools/check.sh            # everything
 #   bash tools/check.sh --quick    # skip the per-backend example runs
@@ -135,13 +136,11 @@ ci_steps() {
 }
 
 external_check() {
-  if ! command -v uv >/dev/null 2>&1; then
-    echo "uv not found; run tools/check_external.py by hand (see its header)"
+  if ! python3 -c 'import venv' >/dev/null 2>&1; then
+    echo "python3 venv not available; run tools/check_external.sh elsewhere"
     return 2
   fi
-  uv run -q --no-project \
-    --with pyproj --with geographiclib --with mgrs --with 'pygeomag>=1.1' \
-    --with coord-convert python tools/check_external.py
+  bash tools/check_external.sh
 }
 
 coverage() {

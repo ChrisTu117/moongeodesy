@@ -235,10 +235,11 @@ moon run src/examples/s3_accuracy
 Every number this README shows, recomputed by PROJ, geographiclib,
 pygeomag, NGA GeoTrans (`mgrs`), and coord-convert, plus the GCJ-02/BD-09
 offset on 27 named places, including towns facing each other across the
-border (93 of 93 agree; needs [uv](https://docs.astral.sh/uv/)):
+border (93 of 93 agree). It installs those tools from PyPI into a
+temporary virtual environment:
 
 ```bash
-uv run --no-project --with pyproj --with geographiclib --with mgrs --with 'pygeomag>=1.1' --with coord-convert python tools/check_external.py
+bash tools/check_external.sh
 ```
 
 Everything CI runs in one script:

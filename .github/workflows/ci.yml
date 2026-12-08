@@ -102,10 +102,7 @@ jobs:
 
       - name: README numbers recomputed by outside tools (PROJ, geographiclib, pygeomag, mgrs, coord-convert)
         if: runner.os == 'Linux'
-        run: |
-          python3 -m venv /tmp/ext
-          /tmp/ext/bin/pip install --quiet pyproj geographiclib mgrs 'pygeomag>=1.1' coord-convert
-          /tmp/ext/bin/python tools/check_external.py
+        run: bash tools/check_external.sh
 
       - name: Benchmarks (smoke run)
         run: moon bench -p ChrisTu117/moongeodesy/benchmarks --target native
