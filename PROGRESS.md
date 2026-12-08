@@ -1,7 +1,7 @@
 # moongeodesy progress
 
-Updated: 2026-12-08 (Asia/Shanghai). Version 0.2.4 in `moon.mod`
-and on mooncakes.io. Toolchain: moon 0.1.20261126 / moonc v1.0.0-rc1,
+Updated: 2026-12-08 (Asia/Shanghai). Version 0.2.5 in `moon.mod`
+(0.2.4 is on mooncakes.io; 0.2.5 changes only the README, checks, and CI). Toolchain: moon 0.1.20261126 / moonc v1.0.0-rc1,
 and moon 0.1.20261207 / moonc v1.0.0-rc2 (all tests pass on both); CI installs the current MoonBit CLI and fails if moonc is
 older than 1.0.
 

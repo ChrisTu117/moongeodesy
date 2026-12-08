@@ -5,7 +5,9 @@ and tagged in this repository. Each fix says how the bug was found: by an
 outside report, or by one of this library's own checks against outside
 data.
 
-## Unreleased
+## 0.2.5 (2026-12-08)
+
+No change to library code; README, checks, and CI only.
 
 - `tools/check_external.py` recomputes every number the README shows with
   outside tools: PROJ (pyproj), geographiclib, pygeomag, NGA GeoTrans
