@@ -178,7 +178,7 @@ test "HK Macau Taipei inside box and round-trip" {
 }
 
 ///|
-/// A point south of the box (acceptance feedback: BD-09 was applied to every
+/// A point south of the box (regression #43, outside report: BD-09 was applied to every
 /// point in the world). Every conversion, BD-09 included, is the identity.
 test "south of box: no conversion offsets" {
   let p = @cn.LatLon::new(0.5, 105.0)

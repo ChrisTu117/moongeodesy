@@ -3,24 +3,32 @@
 [![CI](https://github.com/ChrisTu117/moongeodesy/actions/workflows/ci.yml/badge.svg)](https://github.com/ChrisTu117/moongeodesy/actions/workflows/ci.yml)
 [![docs](https://img.shields.io/badge/docs-mooncakes.io-green)](https://mooncakes.io/docs/ChrisTu117/moongeodesy)
 
-Pure MoonBit geodesy: nanometre-accurate geodesics on the ellipsoid
-(a port of Charles Karney's [GeographicLib](https://geographiclib.sourceforge.io/)
-algorithms), UTM/UPS and MGRS grid references, Lambert conformal and Albers
-equal-area conic projections, the World Magnetic Model 2025 for compass
-declination, and the WGS-84 ↔ GCJ-02 ↔ BD-09 conversions needed for maps in
-mainland China. No FFI; works on the `wasm`, `wasm-gc`, `js` and `native`
-backends.
+Geodesy for MoonBit, in pure MoonBit:
+
+- distances, bearings, and areas on the ellipsoid, accurate to nanometres
+  (a port of Charles Karney's [GeographicLib](https://geographiclib.sourceforge.io/));
+- UTM/UPS and MGRS grid references;
+- Lambert conformal and Albers equal-area map projections;
+- compass declination from the World Magnetic Model 2025;
+- the WGS-84 ↔ GCJ-02 ↔ BD-09 conversions that maps in mainland China
+  need.
+
+No FFI and no dependencies; the same code runs on the `wasm`, `wasm-gc`,
+`js`, and `native` backends.
 
 > 中文简介见[下方](#中文简介)。
 
 ## Goals
 
-- Give MoonBit programs the geodesy that GIS, mapping, navigation and
-  logistics code needs: ellipsoidal distance, bearing and area, grid
-  references (UTM/UPS, MGRS, conic grids), compass declination, and the
-  coordinate systems used by maps in mainland China.
-- Match established references to nanometres (or to the reference's own
-  precision), and back every statement in this README with a test.
+- Give MoonBit programs the geodesy that GIS, mapping, navigation, and
+  logistics code needs:
+  - ellipsoidal distance, bearing, and area;
+  - grid references (UTM/UPS, MGRS, conic grids);
+  - compass declination;
+  - the coordinate systems used by maps in mainland China.
+- Match the established tools (GeographicLib, PROJ, NOAA's WMM) to
+  nanometres, or to the reference's own precision.
+- Show how every number in this README can be reproduced.
 - Stay dependency-free and FFI-free, so the same code runs on every MoonBit
   backend.
 
@@ -30,18 +38,19 @@ backends.
 | `ChrisTu117/moongeodesy/utm` | Transverse Mercator (6th-order Krüger series), polar stereographic, UTM/UPS with standard zones, MGRS encode/decode |
 | `ChrisTu117/moongeodesy/conic` | Lambert conformal conic and Albers equal-area conic (one or two standard parallels, any ellipsoid), EPSG-style grids with a false origin |
 | `ChrisTu117/moongeodesy/magnetic` | World Magnetic Model 2025: declination, inclination, field components and their yearly change, grid variation, compass Blackout/Caution zones |
-| `ChrisTu117/moongeodesy/cn` | WGS-84 → GCJ-02 (Gaode/Tencent), GCJ-02 → BD-09 (Baidu), with exact iterative inverses |
+| `ChrisTu117/moongeodesy/cn` | WGS-84 → GCJ-02 (Gaode/Tencent), GCJ-02 → BD-09 (Baidu), with exact iterative inverses; points outside China are returned unchanged |
 
 ## Install
 
-Requires the MoonBit toolchain with moonc 1.0.0-rc1 or later (CI checks this;
-the code is also kept free of anything the 1.0 compiler warns about). Then:
+You need the MoonBit toolchain with moonc 1.0.0-rc1 or later. It is tested
+with 1.0.0-rc1 and 1.0.0-rc2 and builds without warnings. Then run:
 
 ```bash
 moon add ChrisTu117/moongeodesy
 ```
 
-`conic` and `magnetic` need version 0.2.0 or later. Import the packages you
+Use version 0.2.4 or later: it has the corrected China border for
+GCJ-02/BD-09 (see the [changelog](CHANGELOG.md)). Import the packages you
 need in your `moon.pkg`:
 
 ```
@@ -162,71 +171,96 @@ Six end-to-end scenarios. CI runs each on all four backends, and each one aborts
 | [Compass bearing for a survey](src/examples/s5_compass/main.mbt) | `moon run src/examples/s5_compass` | GPS start, Gaode target: geodesic true bearing → compass bearing with the WMM2025 declination (263 m off over 2 km if ignored); the same bearing from a UTM map via grivation; declination from Mohe (−12.8°) to Kashgar (+4.1°) |
 | [Areas on conic grids](src/examples/s6_conic_area/main.mbt) | `moon run src/examples/s6_conic_area` | 0.5° cells from Sanya to Mohe measured on CGCS2000 Albers (agrees with the ellipsoid to 1e-8; measured 1e-9), Lambert (off by up to 6%) and Web Mercator (off by up to 176%); Lambert scale and convergence by latitude |
 
-## Reproduce
+## Compared with other libraries
 
-Everything in this README can be checked from a clone:
+moongeodesy brings the algorithms of the standard geodesy tools to MoonBit.
+For each area, this table names the tool it is measured against, and the
+[next section](#how-it-is-verified) gives the numbers.
+
+| Area | Established tool | How moongeodesy relates to it |
+| --- | --- | --- |
+| Geodesics, polygon area, rhumb lines, intersections, `GeodesicExact`, ECEF/ENU | [GeographicLib](https://geographiclib.sourceforge.io/) (C++, Python, JS) | A port of the same algorithms, rewritten in MoonBit. It agrees with GeographicLib to nanometres, and it is also checked against references that do not come from GeographicLib. |
+| Geodesics, ECEF/ENU | [PROJ](https://proj.org/) `geod`, `cart`, `topocentric` | < 1e-8 m from PROJ on the README's Beijing–Shanghai distance (measured 2e-10 m); ECEF and ENU < 20 nm on 585 PROJ cases. |
+| Transverse Mercator, UTM/UPS | PROJ `tmerc`/`utm` | < 10 nm on 600 points. |
+| MGRS | NGA GeoTrans (the `mgrs` package) | Identical strings on 315 points. |
+| Lambert conformal conic, Albers equal-area | PROJ `lcc`/`aea`, IOGP GIGS, EPSG Guidance Note 7-2 | < 0.25 µm from PROJ; passes the GIGS tests. |
+| World Magnetic Model 2025 | NOAA's WMM test values; [pygeomag](https://github.com/boxpet/pygeomag) | NOAA's 100 test points; pygeomag agrees to < 2e-9° in declination and inclination on the README's example (measured 8e-10°). |
+| GCJ-02 / BD-09 | [coord-convert](https://github.com/sshuair/coord-convert) (Python), gcoord (JS), PRCoords | Inside China the same published formulas (< 1e-11°). Outside China, coord-convert offsets every point in the rectangle 72.004–137.8347°E, 0.8293–55.8271°N, so Seoul, Hanoi, and Naha move. moongeodesy tests China's real borders and coasts and returns foreign points unchanged. |
+
+## How it is verified
+
+Every area is checked against reference data that does not come from this
+MoonBit code:
+
+- official test data: Karney's GeodTest, NOAA's WMM test values, IOGP GIGS,
+  and EPSG and Snyder worked examples;
+- other implementations: PROJ, NGA GeoTrans, `coord-convert`, and the
+  published test data of gcoord and PRCoords;
+- GeoNames towns and OpenStreetMap borders, for the China region;
+- 40–50-digit `mpmath` evaluations of textbook formulas.
+
+The parts ported from GeographicLib (rhumb lines, intersections,
+`GeodesicExact`, polygon area) are checked twice:
+
+- against GeographicLib's own C++ tools and Python package, the code they
+  were ported from;
+- against references that do not come from GeographicLib: textbook
+  formulas and numerical quadrature in `mpmath` at 45 digits, closed forms
+  (octant, lunes, hemispheres, spherical triangles), and intersections
+  whose answers follow from the geometry ([`tools/mpgeod.py`](tools/mpgeod.py)
+  and the `gen_*_independent.py` scripts).
+
+The independent comparisons show larger differences on long lines than the
+GeographicLib ones, because a port and its source make the same rounding
+errors.
+
+Run it yourself from a clone:
 
 ```bash
 git clone https://github.com/ChrisTu117/moongeodesy && cd moongeodesy
 ```
 
+Every test, on wasm, wasm-gc, js, and native:
+
 ```bash
 moon test --target all
 ```
+
+The 200-case accuracy table below:
 
 ```bash
 moon run src/examples/s3_accuracy
 ```
 
-```bash
-bash tools/acceptance.sh
-```
-
-`moon test --target all` runs every test on wasm, wasm-gc, js and native.
-`tools/acceptance.sh` runs the same checks as CI (strict check, format,
-interfaces, build, tests, every example on every backend, the CLI commands,
-packaging) and prints PASS or FAIL for each item of the checklist in
-[`docs/十一月验收清单.md`](docs/十一月验收清单.md). The reference data is
-regenerated by the scripts in
-[`tools/`](https://github.com/ChrisTu117/moongeodesy/tree/main/tools)
-(Python; each names its sources).
-
-## API reference
-
-Signatures, units, and edge cases are in the package notes. `moon check` and `moon test` run the short example in each section.
-
-- [`geodesic`](src/geodesic/README.mbt.md) — ellipsoids, inverse and direct, lines, polygons, rhumb lines, intersections, LocalCartesian ENU
-- [`utm`](src/utm/README.mbt.md) — transverse Mercator, UTM/UPS, MGRS
-- [`conic`](src/conic/README.mbt.md) — Lambert conformal conic, Albers equal-area, EPSG grids
-- [`magnetic`](src/magnetic/README.mbt.md) — World Magnetic Model 2025, bearings, grivation
-- [`cn`](src/cn/README.mbt.md) — WGS-84, GCJ-02, BD-09
-
-Preview the generated symbol pages (`///` comments plus these notes):
+Every number this README shows, recomputed by PROJ, geographiclib,
+pygeomag, NGA GeoTrans (`mgrs`), and coord-convert, plus the GCJ-02/BD-09
+offset on 27 named places, including towns facing each other across the
+border (93 of 93 agree; needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-moon doc --serve
+uv run --no-project --with pyproj --with geographiclib --with mgrs --with 'pygeomag>=1.1' --with coord-convert python tools/check_external.py
 ```
 
-## Accuracy and testing
+Everything CI runs in one script:
 
-Every area is checked against reference data that does not come from this
-MoonBit code: official test data (Karney's GeodTest, NOAA's WMM test values,
-IOGP GIGS, EPSG and Snyder worked examples), other implementations (PROJ, NGA
-GeoTrans, `coord-convert`, GeoNames for the China boundary), and 40–50-digit
-`mpmath` evaluations of textbook formulas. The parts ported from
-GeographicLib (rhumb lines, intersections, `GeodesicExact`, polygon area) are
-checked twice: against GeographicLib's own C++ tools and Python package, the
-code they were ported from, and against references that do not come from
-GeographicLib: textbook formulas and numerical quadrature in `mpmath` at 45
-digits, closed forms (octant, lunes, hemispheres, spherical triangles), and
-intersections whose answers follow from the geometry
-([`tools/mpgeod.py`](tools/mpgeod.py) and the `gen_*_independent.py`
-scripts). The independent comparisons show larger differences on long lines
-than the GeographicLib ones, because a port and its source make the same
-rounding errors. `moon test --target all` runs every test on all four
-backends, and the tests cover at least 90% of the library's lines (measured
-91.8%, `moon coverage analyze`; CI fails below 90%). Each bound below is the one the test asserts; the measured maximum
-is in brackets.
+```bash
+bash tools/check.sh
+```
+
+`tools/check.sh` prints PASS or FAIL for each check:
+
+- strict check, format, and interface files;
+- build and tests on every backend;
+- every example on every backend;
+- the CLI commands and packaging;
+- the outside-tool check above.
+
+[`docs/说法与测试对照表.md`](docs/说法与测试对照表.md) (in Chinese) maps
+each statement in this README to the test that checks it.
+
+The tests cover at least 90% of the library's lines (measured 91.8% with
+`moon coverage analyze`; CI fails below 90%). Each bound below is the one
+the test asserts; the measured maximum is in brackets.
 
 | Area | Reference | Asserted bound (measured) |
 | --- | --- | --- |
@@ -254,11 +288,19 @@ is in brackets.
 | China's land border vs OpenStreetMap | points 1, 2, and 5 km into each side of China's land borders, every 0.1°, except the disputed borders with India (outside Sikkim) and Bhutan and other disputed areas (OpenStreetMap via Overture Maps, ODbL; a third source) | 10 603 of 10 630 on OpenStreetMap's side (5 km: all 3 145); the 27 others (1–2 km, each within 3.3 km of LSIB's line) are where LSIB and OpenStreetMap differ, listed and counted in the test. 0.2.3 (Natural Earth's border) had 1 702 on the wrong side |
 
 Every reference data set has a generator in
-[`tools/`](https://github.com/ChrisTu117/moongeodesy/tree/main/tools) (Python;
-each script names its source, and the scripts that read downloaded files
-check their SHA-256, except GeoNames, which changes daily and is recorded
-by hash in the test file). The checklist that maps each README statement to its test is
-[`docs/十一月验收清单.md`](docs/十一月验收清单.md).
+[`tools/`](https://github.com/ChrisTu117/moongeodesy/tree/main/tools)
+(Python). Each script names its source, and the scripts that read
+downloaded files check their SHA-256. GeoNames changes daily, so its hash
+is recorded in the test file instead.
+
+These checks have caught real bugs, for example:
+
+- foreign coastal towns that were offset;
+- a convergence failure on prolate ellipsoids;
+- a China border that was up to 20 km off;
+- wrong points in other libraries' test data.
+
+Each one is listed in the [changelog](CHANGELOG.md) with how it was found.
 
 Output of [`s3_accuracy`](src/examples/s3_accuracy/main.mbt) (200 cases of
 GeodTest-short.dat, errors in nanometres; the example aborts if any is
@@ -271,47 +313,83 @@ above 8 nm):
 | > 10 000 km | 124 | 7.45 | 6.5 |
 | all | 200 | 7.45 | 6.5 |
 
-### Notes
+## Limitations
 
-- GCJ-02 is the published reverse-engineered algorithm used by most open-source
-  libraries (Krasovsky ellipsoid, a = 6378245 m). **All eight `cn`
-  conversions, BD-09 included, return a point outside China unchanged.**
-  China here is Chinese land (with Hong Kong, Macau, and Taiwan), the
-  Bohai, and the sea within 0.75° (about 83 km) of Chinese land that is
-  closer to it than to foreign land, from Natural Earth 1:10m countries
-  (China point of view) and minor islands, with the land border's position
-  from the U.S. State Department's LSIB v11.4 (the disputed borders with
-  India and Bhutan, and three disputed areas, keep Natural Earth's China
-  view). Foreign countries,
-  their coasts and islands (Seoul, Hanoi, Naha, Penang, ...), the open sea,
-  and the rest of the world are outside. Against OpenStreetMap, every
-  point 5 km from China's land border is on the right side; at 1–2 km, 27
-  of 7 485 are not, where LSIB and OpenStreetMap draw the line differently
-  (mostly the Amur, Ussuri, and Argun rivers). Within about 730 m (2 km for BD-09) of the region's edge, a Chinese
-  point's GCJ-02 value can lie outside China; the inverse then returns it
-  unchanged, like any foreign point.
-  Open-source implementations are reported to agree with the official,
-  unpublished cipher to about 1 m; this library matches them to 1e-11° but
-  cannot check the official one.
-- The series geodesic (`Geodesic`) assumes `|f|` up to about 1/50 and the
-  rhumb series about 1/150 (GeographicLib's guidance). `GeodesicExact` is the
-  elliptic-integral solution for larger flattening, including prolate
-  ellipsoids.
-- Nearly antipodal points may have more than one shortest geodesic; then the
-  distance is unique but azimuths/area depend on which one is returned (same
-  behaviour as GeographicLib).
-- A rhumb line that crosses a pole has no single longitude; `lon2` and
-  `area12` are NaN in that case.
-- Two closest geodesic intersections can be the same L1 distance apart.
-  `closest`, `next`, and `segment` then return one of them. `segment`
-  needs one shortest geodesic between each pair of endpoints.
-- Karney (2011) shows that the transverse Mercator series is accurate to a few
-  nanometres within ~3900 km of the central meridian; the tests here reach
-  ~930 km.
-- WMM2025 is valid from 2025.0 to 2030.0 and from 1 km below to 850 km above
-  the ellipsoid; `field` raises outside that range. The tests check that the
-  code evaluates the model correctly; the model's own declination
-  uncertainty is about 0.3°–0.4° away from the magnetic poles.
+**GCJ-02 / BD-09 (`cn`)**
+
+- The official GCJ-02 cipher is unpublished. This library implements the
+  reverse-engineered formulas that most open-source libraries use
+  (Krasovsky ellipsoid, a = 6378245 m), and matches them to 1e-11°. Those
+  formulas are reported to agree with the official one to about 1 m.
+- "China" means:
+  - Chinese land, including Hong Kong, Macau, and Taiwan;
+  - the Bohai;
+  - the sea within 0.75° (about 83 km) of Chinese land that is closer to
+    China than to a foreign country.
+
+  Points anywhere else are returned unchanged by all eight conversions.
+- The land border follows the U.S. State Department's LSIB v11.4. Where
+  borders are disputed (with India and Bhutan, and three other areas), the
+  region follows China's point of view as drawn by Natural Earth.
+- Within 1–2 km of the land border, LSIB and OpenStreetMap sometimes draw
+  the line differently. Of 7 485 test points at that distance, 27 are on
+  the other side from OpenStreetMap, mostly along the Amur, Ussuri, and
+  Argun rivers. At 5 km every point is on the right side.
+- A Chinese point within about 730 m of the region's edge (2 km for BD-09)
+  can have a GCJ-02 value outside China. Its inverse then returns that
+  value unchanged, as for any foreign point.
+- The border data is about 5 600 lines of generated MoonBit (23 149
+  vertices), which programs that use `cn` compile in.
+
+**Geodesics, rhumb lines, intersections (`geodesic`)**
+
+- The series geodesic (`Geodesic`) is for `|f|` up to about 1/50, and rhumb
+  lines up to about 1/150, as GeographicLib advises. For flatter or prolate
+  ellipsoids, use `GeodesicExact`.
+- Nearly antipodal points can have more than one shortest geodesic. The
+  distance is then unique, but the azimuths and area depend on which one
+  is returned, as in GeographicLib.
+- A rhumb line that crosses a pole has no single longitude, so `lon2` and
+  `area12` are NaN.
+- When two intersections are equally close, `closest`, `next`, and
+  `segment` return one of them. `segment` needs a unique shortest geodesic
+  between each pair of endpoints.
+- There is no equivalent of GeographicLib's `Intersect::All` (every
+  intersection within a radius).
+- Within 0.1° of a pole, a rhumb line keeps about 4e-13 relative accuracy
+  in position, not full double precision. That is 1.8 µm after 20 000 km
+  circling the pole.
+
+**Projections (`utm`, `conic`)**
+
+- Karney (2011) shows that the transverse Mercator series is accurate to a
+  few nanometres within about 3 900 km of the central meridian. The tests
+  here go to about 930 km.
+
+**Magnetic field (`magnetic`)**
+
+- WMM2025 is valid from 2025.0 to 2030.0, and from 1 km below to 850 km
+  above the ellipsoid. `field` raises an error outside that range.
+- The tests check that the code evaluates the model correctly. The model
+  itself describes the Earth's main field: its declination is uncertain by
+  about 0.3°–0.4° away from the magnetic poles. Local anomalies, such as
+  iron ore or buildings, are not in it.
+
+## API reference
+
+Signatures, units, and edge cases are in the package notes. `moon check` and `moon test` run the short example in each section.
+
+- [`geodesic`](src/geodesic/README.mbt.md) — ellipsoids, inverse and direct, lines, polygons, rhumb lines, intersections, LocalCartesian ENU
+- [`utm`](src/utm/README.mbt.md) — transverse Mercator, UTM/UPS, MGRS
+- [`conic`](src/conic/README.mbt.md) — Lambert conformal conic, Albers equal-area, EPSG grids
+- [`magnetic`](src/magnetic/README.mbt.md) — World Magnetic Model 2025, bearings, grivation
+- [`cn`](src/cn/README.mbt.md) — WGS-84, GCJ-02, BD-09
+
+Preview the generated symbol pages (`///` comments plus these notes):
+
+```bash
+moon doc --serve
+```
 
 ## Benchmarks
 
@@ -380,102 +458,47 @@ a smoke test.
   third-party licences require, including GeographicLib's MIT notice, are
   in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## How it was built
+
+- **Goal.** A dependency-free MoonBit library for the geodesy that GIS,
+  maps, and logistics code needs in China: ellipsoidal distance and area,
+  UTM/MGRS and conic grids, compass declination, and the GCJ-02/BD-09
+  offsets used by Gaode, Tencent, and Baidu.
+- **Approach.** An AI coding assistant:
+  - translated GeographicLib's algorithms function by function;
+  - wrote the WMM2025 code from the NOAA report;
+  - wrote the tests.
+
+  The author chose the scope and the package boundaries, reviewed the
+  numerical code against the papers and sources, and decided the API shape
+  and error handling.
+  [`docs/十一月新增功能说明.md`](docs/十一月新增功能说明.md) explains the
+  `magnetic`, `conic`, and `cn` code in Chinese.
+- **How correctness is checked.** By reference data that does not come
+  from this code, not by reading the generated code ([How it is
+  verified](#how-it-is-verified)). The geodesic code needs a nearly
+  correctly rounded `hypot` on very short lines. A named test checks two
+  such lines against geographiclib.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md). Each fixed bug is listed with how it was
+found.
+
 ## Code size
 
 | Part | Lines of MoonBit |
 | --- | --- |
 | Library code (`geodesic`, `utm`, `conic`, `magnetic`, `cn`, `internal`) | ~9 300 |
-| Generated data inside the library (China boundary, WMM2025 coefficients) | ~3 500 |
-| Hand-written tests | ~4 000 |
-| Generated reference data (`*_data_test.mbt`, `vectors_test.mbt`) | ~47 100 |
-| Package notes with checked examples (`README.mbt.md`) | ~860 |
+| Generated data inside the library (China boundary, WMM2025 coefficients) | ~5 600 |
+| Hand-written tests | ~4 300 |
+| Generated reference data (`*_data_test.mbt`, `vectors_test.mbt`) | ~56 800 |
+| Package notes with checked examples (`README.mbt.md`) | ~880 |
 | Examples (demo, CLI, six scenarios) | ~1 800 |
 
 Most of the total is generated test vectors. Of the library code,
 `GeodesicExact` (elliptic integrals, the line, and the sine transform for
 area) is about 1.8k lines, `conic` about 1.4k and `magnetic` about 0.5k.
-
-## History
-
-### December 2026: follow-up to the November review
-
-- Cross-check against OpenStreetMap: Natural Earth's land border, which
-  0.2.3 used, is up to 20 km off; OpenStreetMap put 1 702 of 10 630 points
-  1–5 km from the border on the other side (902 of them foreign points that
-  were offset). The land border's position now comes from LSIB v11.4, and
-  a new test checks those 10 630 OpenStreetMap points (27 exceptions, all
-  within 3.3 km of LSIB's line, pinned). The GeoNames town corrections are
-  gone; two PRCoords border points and one twin-town coordinate turned out
-  to be on the foreign side (0.2.4).
-
-- December review: coordinates outside China were still offset — BD-09 was
-  applied everywhere and the open sea inside the box got GCJ-02. Rewritten
-  so that one rule covers all eight conversions and the CLI: a point
-  outside China is returned unchanged. The boundary data now describes
-  China (land, the Bohai, and coastal sea up to 0.75° or the median line
-  with a neighbour) instead of the foreign region, and the tests call every
-  conversion on 23 792 foreign towns worldwide, an 11 181-point grid of sea
-  and foreign land, border twin towns, and every region vertex (0.2.3).
-
-### November 2026 contest period
-
-- Fixes from the October acceptance review ([#32](https://github.com/ChrisTu117/moongeodesy/pull/32)):
-  foreign land inside the China box is no longer offset, the exact GCJ-02
-  inverse is exact next to the box edges and borders, UPS works at ±90°.
-- World Magnetic Model 2025, package `magnetic`, with CLI `mag` and scenario
-  s5 ([#33](https://github.com/ChrisTu117/moongeodesy/issues/33), [#34](https://github.com/ChrisTu117/moongeodesy/pull/34)).
-- Lambert conformal conic and Albers equal-area projections, package
-  `conic`, with CLI `lcc` / `albers` and scenario s6
-  ([#35](https://github.com/ChrisTu117/moongeodesy/issues/35), [#36](https://github.com/ChrisTu117/moongeodesy/pull/36)).
-- Foreign coasts and islands inside the box are no longer offset either:
-  the boundary now uses Natural Earth minor islands and 9 km of coastal sea,
-  and is tested on every GeoNames town of 5000+ people. Also: Albers poles
-  round-trip exactly, and inverse conformal latitudes converge on prolate
-  ellipsoids (0.2.1).
-- Every README statement mapped to a test or check
-  ([`docs/十一月验收清单.md`](docs/十一月验收清单.md)): independent
-  reference data for Geocentric/LocalCartesian, assertions tightened to the
-  published bounds, scenarios that abort on wrong results and run on every
-  backend in CI, and tests for API promises that had none.
-
-### October 2026 contest period
-
-The repository was created on 2026-10-09 for the MoonBit October hackathon.
-In order: project scaffold and `cn` conversions → GeographicLib math helpers
-→ geodesic inverse/direct/lines/polygons → transverse Mercator, UTM/UPS,
-MGRS → GRS80/CGCS2000 ellipsoids → CLI example (#1) → API docs (#2) →
-runnable scenarios (#3, #5) → this README (#4, #6) → benchmarks (#8) →
-polygon area scenario (#10) → contest-list and PROGRESS refresh (#12) →
-release 0.1.1 on [mooncakes.io](https://mooncakes.io/docs/ChrisTu117/moongeodesy)
-(#14) → rhumb lines (#15) → geodesic intersections (#19) → LocalCartesian
-ENU (#23) → CLI/demo coverage for rhumb, intersections, and ENU (#27) →
-`GeodesicExact` for `|f| > 0.02` (#31). See the
-[commit history](https://github.com/ChrisTu117/moongeodesy/commits/main)
-and [pull requests](https://github.com/ChrisTu117/moongeodesy/pulls?q=is%3Apr).
-
-## AI assistance
-
-- **Goal.** A dependency-free MoonBit library for the geodesy that GIS, maps
-  and logistics code needs in China: ellipsoidal distance/area, UTM/MGRS and
-  conic grids, compass declination, and the GCJ-02/BD-09 offsets used by
-  Gaode, Tencent and Baidu.
-- **Approach.** An AI coding assistant translated GeographicLib's algorithms
-  function by function, wrote the WMM2025 code from the NOAA report, and
-  wrote tests; the author chose scope and package boundaries, reviewed the
-  numerical code against the papers and sources, and decided on API shape
-  and error handling. [`docs/十一月新增功能说明.md`](docs/十一月新增功能说明.md)
-  explains the November code in Chinese.
-- **How correctness is verified.** Not by reading the AI's output, but by
-  reference data that does not come from this code: Karney's official
-  GeodTest data, PROJ, NGA GeoTrans, `coord-convert`, GeoNames, NOAA's WMM
-  test values, IOGP GIGS, EPSG and Snyder worked examples, 40–50-digit
-  `mpmath` evaluations of textbook formulas, and, for the GeographicLib
-  ports, both GeographicLib's own tools and references that do not come
-  from GeographicLib (`mpmath` quadrature, closed forms, known-answer cases;
-  table above). Every README statement has a test or check, listed in the
-  acceptance checklist; CI runs everything on wasm, wasm-gc, js and native on
-  Linux and macOS. The geodesic code needs a nearly correctly rounded `hypot` on very
-  short lines; a named test checks two such lines against geographiclib.
 
 ## Related MoonBit libraries
 
@@ -517,9 +540,9 @@ MIT
 
 - **`geodesic`**：移植 GeographicLib 的 Karney 测地线算法——椭球面上两点的最短距离与方位角（反算）、给定方位与距离求终点（正算）、测地线插点（用于地图画航线）、任意多边形的椭球面面积与周长、恒向线（rhumb line）、两条测地线的交点，以及相对原点的局部东北天直角坐标（`LocalCartesian`，经地心地固 ECEF）。级数解用于 `|f|` 约 1/50 以内（WGS-84 等）；`|f|` 更大时用 `GeodesicExact`（椭圆积分）。官方 GeodTest 测试集上反算距离误差 < 8 nm、正算位置误差 < 10 nm；恒向线与 RhumbSolve 2.5 对照，反算 < 4 nm、正算 < 11 nm，与 mpmath 教科书公式对照，反算 < 12 nm、正算 < 11 nm（离极点 0.1° 以内另加行程的 4e-13）；交点与 IntersectTool 2.5 对照 < 0.5 µm，与有几何解的特殊情形对照 < 10 nm；GeodesicExact 与 mpmath 数值积分对照（扁率 −0.5 到 0.5），正算位置 < 25 nm、反算距离 < 20 nm；ECEF 与局部 ENU 与 50 位精度的教科书公式及 PROJ 对照 < 20 nm。
 - **`utm`**：横轴墨卡托投影（Krüger 6 阶级数）、极球面投影、UTM/UPS 坐标（含挪威、斯瓦尔巴特特殊分带）以及 MGRS 军事格网参考系的编码与解码。与 PROJ 结果相差 < 10 nm，MGRS 字符串与 NGA GeoTrans 完全一致。
-- **`conic`**（11 月新增）：兰勃特等角圆锥投影和阿尔伯斯等积圆锥投影，单/双标准纬线，任意椭球，带 EPSG 假原点的格网（如 CGCS2000、25°N/47°N、中央经线 105°E 的全国 Albers 等积投影，用于面积统计）。与 50 位精度的 EPSG/Snyder 公式对照 < 25 nm，与 PROJ 对照 < 0.25 µm（两条标准纬线只差 1e-4° 时 PROJ 自身的公式丢失有效数字，差 6 mm），并通过 IOGP GIGS 官方测试（容差 3–5 cm，实际差 1–5 mm，与 PROJ 相同）。
-- **`magnetic`**（11 月新增）：世界地磁模型 WMM2025，给出任意地点和日期的磁偏角、磁倾角、磁场分量及年变化率，罗盘方位与真方位、格网方位互换，以及磁极附近罗盘不可用的“禁用区/警告区”判断。与 NOAA 官方 100 个测试点、技术报告逐步算例对照，并与一个独立的 40 位精度实现对照 < 1e-10 nT。
-- **`cn`**：国内地图坐标系转换——WGS-84（GPS）↔ GCJ-02（高德、腾讯，"火星坐标"）↔ BD-09（百度），提供迭代精确逆转换（往返误差 < 1e-9°）以及常用的单步近似公式。只在中国境内（陆地、渤海，以及约 83 公里内、离中国比离外国近的海域）偏移；境外的点（外国陆地和沿海，如首尔、河内、那霸、槟城，公海，以及世界其他地方），八个转换函数（包括 BD-09）都原样返回。用 GeoNames 5000 人以上城镇检验：23 792 个外国城镇全部不偏移，3 234 个中国城镇全部偏移，没有例外。
+- **`conic`**：兰勃特等角圆锥投影和阿尔伯斯等积圆锥投影，单/双标准纬线，任意椭球，带 EPSG 假原点的格网（如 CGCS2000、25°N/47°N、中央经线 105°E 的全国 Albers 等积投影，用于面积统计）。与 50 位精度的 EPSG/Snyder 公式对照 < 25 nm，与 PROJ 对照 < 0.25 µm（两条标准纬线只差 1e-4° 时 PROJ 自身的公式丢失有效数字，差 6 mm），并通过 IOGP GIGS 官方测试（容差 3–5 cm，实际差 1–5 mm，与 PROJ 相同）。
+- **`magnetic`**：世界地磁模型 WMM2025，给出任意地点和日期的磁偏角、磁倾角、磁场分量及年变化率，罗盘方位与真方位、格网方位互换，以及磁极附近罗盘不可用的“禁用区/警告区”判断。与 NOAA 官方 100 个测试点、技术报告逐步算例对照，并与一个独立的 40 位精度实现对照 < 1e-10 nT。
+- **`cn`**：国内地图坐标系转换——WGS-84（GPS）↔ GCJ-02（高德、腾讯，"火星坐标"）↔ BD-09（百度），提供迭代精确逆转换（往返误差 < 1e-9°）以及常用的单步近似公式。只在中国境内（陆地、渤海，以及约 83 公里内、离中国比离外国近的海域）偏移；境外的点（外国陆地和沿海，如首尔、河内、那霸、槟城，公海，以及世界其他地方），八个转换函数（包括 BD-09）都原样返回。用 GeoNames 5000 人以上城镇检验：23 808 个外国城镇全部不偏移，3 242 个中国城镇全部偏移，没有例外；陆地国界用美国国务院 LSIB 数据，并与 OpenStreetMap 国界两侧 10 630 个点核对。
 
 ```moonbit
 let g = @geodesic.Geodesic::wgs84()
@@ -537,7 +560,7 @@ let wmm = @magnetic.MagneticModel::wmm2025()
 let mag = wmm.field(39.9087, 116.3975, 0.0, 2026.86) // 北京磁偏角 mag.decl ≈ -7.56°（偏西）
 ```
 
-所有结果都与不来自本库代码的参考数据交叉验证：Karney 官方测试数据、PROJ、GeoTrans、coord-convert、GeoNames、NOAA 官方测试值、IOGP GIGS、EPSG 与 Snyder 算例、mpmath 高精度计算；从 GeographicLib 移植的部分（恒向线、交点、GeodesicExact、多边形面积）对照两次：一次用 GeographicLib 自己的命令行工具和 Python 包，它们就是移植的来源；一次用不来自 GeographicLib 的参考数据，即 mpmath 45 位精度的教科书公式和数值积分、闭式解（八分之一椭球、月牙形、半球、球面三角形）以及答案可由几何推出的交点。参考数据生成脚本见 `tools/`。README 里每条说法对应的测试见 [`docs/十一月验收清单.md`](docs/十一月验收清单.md)，11 月新增代码的中文说明见 [`docs/十一月新增功能说明.md`](docs/十一月新增功能说明.md)。
+所有结果都与不来自本库代码的参考数据交叉验证：Karney 官方测试数据、PROJ、GeoTrans、coord-convert、GeoNames、NOAA 官方测试值、IOGP GIGS、EPSG 与 Snyder 算例、mpmath 高精度计算；从 GeographicLib 移植的部分（恒向线、交点、GeodesicExact、多边形面积）对照两次：一次用 GeographicLib 自己的命令行工具和 Python 包，它们就是移植的来源；一次用不来自 GeographicLib 的参考数据，即 mpmath 45 位精度的教科书公式和数值积分、闭式解（八分之一椭球、月牙形、半球、球面三角形）以及答案可由几何推出的交点。参考数据生成脚本见 `tools/`。README 里每条说法对应的测试见 [`docs/说法与测试对照表.md`](docs/说法与测试对照表.md)；`tools/check_external.py` 用 PROJ、geographiclib、pygeomag、GeoTrans、coord-convert 重算 README 里的每个数值；`magnetic`、`conic`、`cn` 的中文说明见 [`docs/十一月新增功能说明.md`](docs/十一月新增功能说明.md)。已知限制见英文部分的 Limitations 一节，历次修复见 [CHANGELOG.md](CHANGELOG.md)。
 
 命令行示例在 `src/examples/cli`：
 
@@ -553,4 +576,4 @@ moon run src/examples/cli -- albers forward 25 47 0 105 39.9087 116.3975
 
 `geod` 做测地线正反算，`rhumb` 做恒向线正反算，`intersect closest` 求两条测地线最近交点，`enu` 做局部东北天与经纬度互转。`coord` 支持 `wgs2gcj`、`gcj2wgs`、`gcj2bd`、`bd2gcj`、`wgs2bd`、`bd2wgs`。`mag` 计算某地某日的磁偏角，`lcc` 和 `albers` 做圆锥投影正反算。无参数时打印命令列表。
 
-需要 moonc 1.0.0-rc1 或更新版本。接口说明（单位、边界、短示例）在各包的 `README.mbt.md`。本地预览：`moon doc --serve`。
+需要 moonc 1.0.0-rc1 或更新版本（rc1、rc2 均测试通过）。接口说明（单位、边界、短示例）在各包的 `README.mbt.md`。本地预览：`moon doc --serve`。

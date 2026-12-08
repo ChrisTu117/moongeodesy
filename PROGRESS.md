@@ -1,8 +1,8 @@
 # moongeodesy progress
 
-Updated: 2026-12-05 (Asia/Shanghai). Version 0.2.4 in `moon.mod`
-(0.2.2 is on mooncakes.io). Toolchain: moon 0.1.20261126 / moonc
-v1.0.0-rc1; CI installs the current MoonBit CLI and fails if moonc is
+Updated: 2026-12-08 (Asia/Shanghai). Version 0.2.4 in `moon.mod`
+and on mooncakes.io. Toolchain: moon 0.1.20261126 / moonc v1.0.0-rc1,
+and moon 0.1.20261207 / moonc v1.0.0-rc2 (all tests pass on both); CI installs the current MoonBit CLI and fails if moonc is
 older than 1.0.
 
 ## Status
@@ -10,9 +10,10 @@ older than 1.0.
 - `moon test --target all`: every test passes on wasm, wasm-gc, js, and
   native (159 per backend), and cover at least 90% of the library lines
   (91.8%, `tools/coverage.py`).
-- `bash tools/acceptance.sh` runs every automated item of
-  [`docs/十一月验收清单.md`](docs/十一月验收清单.md); all pass.
-- Accuracy and reference data: see the table in [README.md](README.md#accuracy-and-testing).
+- `bash tools/check.sh` runs every automated item of
+  [`docs/说法与测试对照表.md`](docs/说法与测试对照表.md), including X1
+  (README numbers recomputed by outside tools, 93/93); all pass.
+- Accuracy and reference data: see the table in [README.md](README.md#how-it-is-verified).
   This file does not repeat the numbers, so they cannot go stale here.
 
 ## Packages
